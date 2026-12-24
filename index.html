@@ -2243,8 +2243,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       }
       return cells;
     }
-    // Perspective model for an oblique shot. The anchors follow the front edge
-    // of the bottom discs, never the tops of the four stacks.
+    // The front rim at board level is the reference. Fit the top ellipse,
+    // the visible side of the upper disc and the layers below it together.
     function depthLandscape(source, corners, side, manualStep = 0) {
       const { width, height, data } = source,
         project = projector(corners);
@@ -2252,19 +2252,38 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       const spanX = side ? 6 * 0.866 : 4 * 0.9,
         spanY = side ? 3 : 4;
       const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
-      const ring = Array.from({ length: 36 }, (_, j) => [
-        Math.cos((j * Math.PI) / 18),
-        Math.sin((j * Math.PI) / 18),
+      const ring = Array.from({ length: 32 }, (_, j) => [
+        Math.cos((j * Math.PI) / 16),
+        Math.sin((j * Math.PI) / 16),
       ]);
+      // Olive paint is yellow-green in tungsten light. Highlights wash out
+      // the yellow of the fields. Keep tan wood separate from saturated red.
+      function surface(r, g, b) {
+        const mx = Math.max(r, g, b);
+        if (mx < 25) return -1;
+        if (b >= r && b > g && b - r >= 25 && b - r < 0.28 * b && b < 233)
+          return 2;
+        if (Math.min(r, g, b) > 229) return 0;
+        if (r > b && g > b) {
+          const f = (g - b) / (r - b);
+          if (f >= 0.785 && g - b > mx * 0.255 && (r < 209 || g > r)) return 1;
+          if (f >= 0.46 && f < 0.83 && r > 198 && r - b > r * 0.29) return 3;
+          if (f < 0.6 && f > 0.065 && r < 192 && r - b > r * 0.4) return 6;
+        }
+        return terrainColor(r, g, b);
+      }
+      const colors = new Int8Array(width * height);
       function pixel(x, y) {
         x = Math.round(x);
         y = Math.round(y);
         if (x < 0 || y < 0 || x >= width || y >= height) return [0, 0, 0, -1];
-        const k = 4 * (y * width + x),
+        const j = y * width + x,
+          k = 4 * j,
           r = data[k],
           g = data[k + 1],
           b = data[k + 2];
-        return [r, g, b, terrainColor(r, g, b)];
+        if (!colors[j]) colors[j] = surface(r, g, b) + 2;
+        return [r, g, b, colors[j] - 2];
       }
       function geometry(u, v) {
         const l = project(u - 0.05, v),
@@ -2276,34 +2295,66 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           bx = ((b.x - t.x) * 10) / spanY,
           by = ((b.y - t.y) * 10) / spanY;
         const pitch = Math.hypot(ax, bx),
-          run = Math.hypot(ay, by);
+          run = Math.abs(ax * by - ay * bx) / pitch;
         return {
           pitch,
           run,
-          skew: clamp((ax * ay + bx * by) / (pitch * pitch), -0.19, 0.19),
+          skew: clamp((ax * ay + bx * by) / (pitch * pitch), -0.26, 0.26),
         };
       }
-      const mid = geometry(0.5, 0.5);
+      const mid = geometry(0.5, 0.5),
+        centre = project(0.5, 0.5);
       const ratio = mid.run / mid.pitch;
       const guess = clamp(
         0.36 * Math.sqrt(Math.max(0, 1 - ratio * ratio)),
-        0.155,
-        0.315,
+        0.125,
+        0.32,
       );
-      // Look for both the silhouette of the top and the transition to the
-      // darker side of the cylinder. Disregard amber cubes in the centre.
+      // Across a receding board, the far stacks project farther up.
+      // Account for lateral parallax when the corner scale changes.
+      const anchors = cells
+        .filter((c) => (c.u === 0 || c.u === 1) && (c.v === 0 || c.v === 1))
+        .map((c) => ({ ...geometry(c.u, c.v), y: project(c.u, c.v).y }))
+        .sort((a, b) => a.y - b.y);
+      const parallax = clamp(
+        ((anchors[3].pitch +
+          anchors[2].pitch -
+          anchors[1].pitch -
+          anchors[0].pitch) /
+          mid.pitch) *
+          0.0375,
+        0,
+        0.024,
+      );
+      const shiftX = clamp(mid.skew * 0.16, -0.05, 0.05);
+      const contrast = (a, b) =>
+        Math.min(
+          1,
+          (Math.abs(a[0] - b[0]) +
+            Math.abs(a[1] - b[1]) +
+            Math.abs(a[2] - b[2])) /
+            200,
+        );
       function fit(cell, step) {
         const { pitch, run, skew } = cell.geom;
         const rx = pitch * 0.445,
           ry = run * 0.445;
         const low = cell.base;
         const gap = step * pitch;
+        const lateral =
+          (shiftX +
+            clamp(
+              ((cell.base.x - centre.x) / mid.pitch) * parallax,
+              -0.046,
+              0.046,
+            )) *
+          pitch;
         const candidates = [];
         for (let h = 0; h <= 3; h++) {
           let best = { score: -Infinity };
-          for (let dx of [0, -0.074, 0.074])
-            for (let dy of [0, -0.065, 0.065]) {
-              const x = low.x + dx * pitch,
+          for (let dx of [0, -0.077, 0.077])
+            for (let dy of [0, -0.072, 0.072]) {
+              const x = low.x + dx * pitch + h * lateral,
                 y = low.y - ry - h * gap + dy * pitch;
               const freq = Array(7).fill(0);
               let edge = 0,
@@ -2311,10 +2362,9 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
               for (const [a, b] of ring) {
                 const sample = (r) =>
                   pixel(x + a * r * rx, y + (b * ry + a * rx * skew) * r);
-                const inner = sample(0.64),
+                const inner = sample(0.63),
                   rim = sample(0.845),
                   outside = sample(1.09);
-                // The orange cube often projects over the far half of the top face.
                 for (const q of [inner, rim]) {
                   const amber =
                     q[0] > q[1] * 1.3 && q[1] > q[2] * 1.35 && q[0] > 82;
@@ -2322,12 +2372,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
                   if (q[3] >= 0)
                     freq[q[3]] += weight * (q === inner ? 0.81 : 0.99);
                 }
-                const contrast = Math.hypot(
-                  rim[0] - outside[0],
-                  rim[1] - outside[1],
-                  rim[2] - outside[2],
-                );
-                edge += Math.min(1, contrast / 108);
+                edge += contrast(rim, outside);
                 if (b > 0.22)
                   front += clamp(
                     (rim[0] +
@@ -2343,65 +2388,82 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
               }
               const votes = Math.max(...freq),
                 kind = freq.indexOf(votes),
-                purity = votes / Math.max(46, sum(freq));
+                purity = votes / Math.max(41, sum(freq));
               if ((h === 0) !== (kind === 0)) continue;
               if (h === 3 && kind !== 2 && kind !== 1) continue;
               if (h === 2 && ![1, 2, 4, 6].includes(kind)) continue;
               const shift = (Math.abs(dx) + Math.abs(dy)) * 0.78;
               let score =
-                purity * 1.35 + edge / 36 + (front / 15) * 0.43 - shift;
+                purity * 1.35 + edge / 32 + (front / 13) * 0.43 - shift;
               if (!h) score = purity * 2.35 - shift;
               if (kind === 4) score += h === 2 ? 0.22 : -0.2;
               if (kind === 2 || kind === 1) {
-                let cube = 0,
-                  highCube = 0,
-                  face = 0;
+                let cube = 0;
                 for (const dx of [-0.22, 0, 0.22])
-                  for (const dy of [
-                    -0.95, -0.75, -0.55, -0.36, -0.16, 0.04, 0.24,
-                  ]) {
+                  for (const dy of [-0.42, -0.22, 0]) {
                     const [r, g, b] = pixel(x + dx * rx, y + dy * ry);
-                    if (r > 102 && r > g * 1.35 && g > b * 1.38) {
-                      if (dy < -0.5) highCube++;
-                      else if (dy <= 0.04) cube++;
-                    }
-                    if (
-                      kind === 2 &&
-                      Math.abs(dy) < 0.28 &&
-                      Math.max(r, g, b) - Math.min(r, g, b) < 35
-                    )
-                      face += clamp((g - 102) / 65, 0, 1);
+                    if (r > 105 && r > g * 1.35 && g > b * 1.38) cube++;
                   }
-                // A cube consistently above the predicted disc suggests that
-                // this candidate misses one or more layers of the stack.
-                score +=
-                  0.062 * cube +
-                  0.045 * face -
-                  0.074 * Math.max(0, highCube - cube);
+                score += 0.035 * cube;
               }
-              if (h >= 2) {
-                let support = 0;
+              if (h) {
+                let support = 0,
+                  matched = 0,
+                  seams = 0;
                 for (const frac of [-0.57, -0.3, 0, 0.3, 0.57]) {
-                  for (let layer = 0; layer < h - 1; layer++) {
-                    const p = pixel(
-                      x + frac * rx,
-                      low.y -
-                        (layer + 0.5) * gap -
-                        ry * (1 - Math.sqrt(1 - frac * frac)) +
-                        frac * skew * rx,
+                  const sidePixel = (n) =>
+                    pixel(
+                      x + frac * rx + (n - h) * lateral,
+                      y +
+                        ry * Math.sqrt(1 - frac * frac) +
+                        frac * skew * rx +
+                        (h - n) * gap,
                     );
-                    const dark = Math.max(p[0], p[1], p[2]) < 65;
-                    support +=
-                      p[3] === (kind === 1 ? 6 : kind) ||
-                      (kind === 4 && [2, 4, 6].includes(p[3]))
-                        ? 1
-                        : dark
-                          ? 0.52
-                          : 0;
+                  for (let layer = 0; layer < h; layer++) {
+                    const p = sidePixel(layer + 0.5);
+                    const dark = Math.max(p[0], p[1], p[2]) < 62;
+                    const wood =
+                      p[0] > p[2] * 1.32 && p[0] > p[1] * 1.14 && p[0] < 170;
+                    if (layer === h - 1) {
+                      matched +=
+                        p[3] === kind
+                          ? 1
+                          : dark
+                            ? 0.42
+                            : kind === 1 && wood
+                              ? -0.7
+                              : 0;
+                    } else {
+                      support +=
+                        kind === 1
+                          ? wood
+                            ? 1
+                            : dark
+                              ? 0.52
+                              : 0
+                          : p[3] === kind ||
+                              (kind === 4 && [2, 4, 6].includes(p[3]))
+                            ? 1
+                            : dark
+                              ? 0.52
+                              : 0;
+                      const l = sidePixel(layer + 0.68),
+                        m = sidePixel(layer + 1),
+                        n = sidePixel(layer + 1.32);
+                      seams += Math.max(
+                        contrast(l, n),
+                        contrast(l, m),
+                        contrast(n, m),
+                      );
+                    }
                   }
                 }
-                score +=
-                  0.57 * (support / (5 * (h - 1)) - 0.66) - 0.04 * (h - 1);
+                score += 0.31 * (matched / 5 - 0.48);
+                if (h >= 2)
+                  score +=
+                    0.55 * (support / (5 * (h - 1)) - 0.61) +
+                    0.22 * (seams / (5 * (h - 1)) - 0.34) -
+                    0.025 * (h - 1);
               }
               if (score > best.score)
                 best = { kind, h: h || 1, x, z: y, score, purity, offset: dy };
@@ -2421,9 +2483,9 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           };
         top.margin = top.score - candidates[1].score;
         top.unsure =
-          top.margin < 0.14 ||
-          top.purity < 0.61 ||
-          top.score < 1.38 ||
+          top.margin < 0.19 ||
+          top.purity < 0.64 ||
+          top.score < 1.48 ||
           (!manualStep && ratio > 0.965 && [1, 2].includes(top.kind));
         return top;
       }
@@ -2435,47 +2497,62 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       const steps = manualStep
         ? [manualStep]
         : [0.12, 0.15, 0.18, 0.21, 0.24, 0.27, 0.3, 0.33];
-      const trials = [];
-      for (const step of steps) {
+      const trials = steps.map((step) => {
         const found = cells.map((c) => fit(c, step));
-        trials.push({ step, found });
         const score =
           sum(found.map((f) => f.score)) / cells.length -
-          0.4 * Math.abs(step - guess);
-        if (!winner || score > winner.score) winner = { step, found, score };
-      }
-      // The visible part of each layer increases towards the back of the board.
-      // Use the change of scale between rows as a cue, then let rim evidence
-      // refine the local estimate without fitting an independent camera per piece.
-      const perspective = clamp(
-        geometry(0.5, 1).pitch / geometry(0.5, 0).pitch - 1,
-        0,
-        0.32,
-      );
-      const centre = project(0.5, 0.5);
+          0.65 * Math.abs(step - guess);
+        const trial = { step, found, score };
+        if (!winner || score > winner.score) winner = trial;
+        return trial;
+      });
       for (const [i, c] of cells.entries()) {
         const predicted = clamp(
-          winner.step +
-            (0.55 * perspective * Math.max(0, centre.y - c.base.y)) /
-              (spanY * mid.run),
+          0.68 * winner.step +
+            0.32 * guess +
+            clamp(((centre.y - c.base.y) / mid.pitch) * 0.012, -0.018, 0.035),
           0.12,
           0.33,
         );
         const quality = (t) =>
-          t.found[i].score - 4 * Math.abs(t.step - predicted);
-        const local =
-          predicted - winner.step < 0.012
-            ? winner
-            : trials.reduce((a, b) => (quality(b) > quality(a) ? b : a));
+          t.found[i].score - 4.5 * Math.abs(t.step - predicted);
+        const local = trials.reduce((a, b) =>
+          quality(b) > quality(a) ? b : a,
+        );
         Object.assign(c, local.found[i], { step: local.step });
-        if (c.h !== winner.found[i].h || c.kind !== winner.found[i].kind)
+        // Mark brittle heights when a small change of layer thickness
+        // switches the winning interpretation, including hidden lower layers.
+        if (
+          c.h !== winner.found[i].h ||
+          c.kind !== winner.found[i].kind ||
+          trials.some(
+            (t) =>
+              Math.abs(t.step - predicted) < 0.038 &&
+              (t.found[i].kind !== c.kind || t.found[i].h !== c.h) &&
+              quality(t) > quality(local) - 0.24,
+          )
+        )
           c.unsure = true;
+        if (
+          (c.kind === 1 || c.kind === 2) &&
+          (c.step * c.geom.pitch < 6 || c.geom.run / c.geom.pitch < 0.42)
+        )
+          c.unsure = true;
+      }
+      // Never silently count the same visible face twice on a steep view.
+      for (let i = 0; i < cells.length; i++) {
+        const a = cells[i];
+        for (const j of a.near) {
+          const b = cells[j];
+          if (j < i || !a.kind || !b.kind) continue;
+          if (Math.hypot((a.x - b.x) / mid.pitch, (a.z - b.z) / mid.run) < 0.52)
+            a.unsure = b.unsure = true;
+        }
       }
       cells.step = winner.step;
       cells.flat = ratio > 0.965;
       return cells;
     }
-
     function tiltedPrompt() {
       return tx(
         "Incline le téléphone de 30 à 40° par rapport à la verticale. Garde la grille droite, les flancs des piles et les quatre cases d’angle visibles. Traitement local.|Tilt the phone 30–40° from overhead. Keep the grid upright and all corners and stack sides visible. Processed locally.|Inclina el móvil 30–40° desde la vertical. Mantén recta la cuadrícula y muestra los lados de las pilas y las cuatro esquinas. Proceso local.|Handy 30–40° aus der Senkrechten neigen. Raster gerade halten, Stapelseiten und vier Ecken zeigen. Lokale Verarbeitung.|Inclina il telefono di 30–40° dalla verticale. Tieni dritta la griglia e mostra lati delle pile e angoli. Analisi locale.|Incline o telefone 30–40° da vertical. Mostre os lados das pilhas e os quatro cantos. Análise local.|Kantel 30–40° vanuit de verticale stand. Houd het bord recht en alle hoeken en stapels zichtbaar. Lokale verwerking.|Odchyl telefon o 30–40° od pionu. Pokaż boki stosów i cztery rogi. Analiza lokalna.",
@@ -2535,6 +2612,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       );
     }
     function pinLoupe(canvas) {
+      scanModal.querySelector("#lens")?.remove();
       const magnifier = document.createElement("canvas");
       magnifier.id = "lens";
       magnifier.width = magnifier.height = 224;
@@ -2546,8 +2624,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         const box = canvas.getBoundingClientRect(),
           m = scanModal.getBoundingClientRect(),
           size = canvas.width / box.width;
-        const x = e.clientX - box.left,
-          y = e.clientY - box.top;
+        const x = Math.max(0, Math.min(box.width, e.clientX - box.left)),
+          y = Math.max(0, Math.min(box.height, e.clientY - box.top));
         magnifier.hidden = false;
         magnifier.style.left =
           (e.clientX - m.left > m.width / 2 ? 10 : m.width - 122) + "px";
@@ -2559,10 +2637,10 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         ctx.fillRect(0, 0, 224, 224);
         ctx.drawImage(
           canvas,
-          (x - 26) * size,
-          (y - 26) * size,
-          52 * size,
-          52 * size,
+          (x - 17) * size,
+          (y - 17) * size,
+          34 * size,
+          34 * size,
           0,
           0,
           224,
@@ -2592,13 +2670,18 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         if (!e.isPrimary) return;
         magnifier.hidden = true;
         const rect = canvas.getBoundingClientRect();
+        // A captured finger can slip slightly past the edge of a cropped photo.
+        const tolerance = scan.cells.length ? 0 : 10;
         if (
-          e.clientX >= rect.left &&
-          e.clientX <= rect.right &&
-          e.clientY >= rect.top &&
-          e.clientY <= rect.bottom
+          e.clientX >= rect.left - tolerance &&
+          e.clientX <= rect.right + tolerance &&
+          e.clientY >= rect.top - tolerance &&
+          e.clientY <= rect.bottom + tolerance
         )
-          pointAt(e);
+          pointAt({
+            clientX: Math.max(rect.left, Math.min(e.clientX, rect.right)),
+            clientY: Math.max(rect.top, Math.min(e.clientY, rect.bottom)),
+          });
       };
     }
     function nextReview() {
@@ -2613,18 +2696,14 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       paintScan();
     }
     function reviewCell() {
+      scan.changed = true;
       scan.cells[scan.index].unsure = false;
       nextReview();
     }
     function stackZoom(cell) {
       const pane = $("detail");
       const { source, canvas, ctx, cells } = scan;
-      const radius =
-        cell.geom?.pitch ||
-        Math.hypot(
-          scan.corners[0].x - scan.corners[1].x,
-          scan.corners[0].y - scan.corners[1].y,
-        ) / (mode ? 6 : 4);
+      const radius = cell.geom?.pitch || scanPitch();
       const size = radius * 1.95;
       const x = cell.x,
         y = cell.base ? cell.base.y - size * 0.5 : cell.z;
@@ -2645,7 +2724,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         dest.strokeStyle = "#fff";
         dest.lineWidth = 4;
         for (let n = 0; n <= cell.h; n++) {
-          const z = 181 - (n * radius * cell.step * 192) / size;
+          const z = 187 - (n * radius * cell.step * 192) / size;
           dest.beginPath();
           dest.moveTo(22, z);
           dest.lineTo(43, z);
@@ -2892,10 +2971,81 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       useImage(turned, turned.width, turned.height);
     }
     function resetCorners() {
+      scan.crop = null;
+      scan.mapped = null;
+      scan.changed = false;
+      scan.canvas.width = scan.source.width;
+      scan.canvas.height = scan.source.height;
       scan.corners = [];
       scan.cells = [];
       scan.index = 0;
       scanModal.scrollTop = 0;
+      paintScan();
+    }
+    // Side B can be photographed with the long axis upright. Change the
+    // grid axes, not the photograph. The sides of stacks must stay vertical.
+    function buildScan(swapped) {
+      const { corners, source, tilt } = scan;
+      const mapped = swapped
+        ? [corners[3], corners[0], corners[1], corners[2]]
+        : corners;
+      const cells = tilt
+        ? depthLandscape(source, mapped, mode)
+        : readLandscape(source, mapped, mode);
+      if (!tilt)
+        for (const c of cells)
+          if (c.kind === 1 || c.kind === 2) c.unsure = true;
+      scan.swapped = swapped;
+      scan.mapped = mapped;
+      scan.changed = false;
+      scan.cells = cells;
+      scan.index = Math.max(
+        0,
+        cells.findIndex((c) => c.unsure),
+      );
+      // Show the board at a useful touch size even when other players' boards
+      // surround it. Retain the source coordinates for inspection and editing.
+      const pitch = scanPitch();
+      function extent(axis, limit) {
+        const points = cells
+          .map((c) => (axis === "x" ? c.x : c.z))
+          .concat(corners.map((p) => p[axis]));
+        const start = Math.max(
+          0,
+          Math.floor(Math.min(...points) - pitch * 0.65),
+        );
+        const end = Math.min(
+          limit,
+          Math.ceil(Math.max(...points) + pitch * 0.65),
+        );
+        return [start, end - start];
+      }
+      const [left, w] = extent("x", source.width),
+        [top, h] = extent("y", source.height);
+      scan.crop = { left, top, w, h };
+      const scale = Math.max(1, Math.min(3, 760 / w));
+      scan.canvas.width = Math.round(w * scale);
+      scan.canvas.height = Math.round(h * scale);
+      scanModal.scrollTop = 0;
+    }
+    function scanPitch() {
+      const [a, b, c, d] = scan.mapped;
+      return (
+        (Math.hypot(a.x - b.x, a.y - b.y) + Math.hypot(c.x - d.x, c.y - d.y)) /
+        (mode ? 12 : 8)
+      );
+    }
+    function swapGrid() {
+      if (
+        scan.changed &&
+        !confirm(
+          tx(
+            "Recalculer le plateau et effacer tes corrections ?|Recalculate the board and clear your corrections?|¿Recalcular el tablero y borrar tus cambios?|Brett neu berechnen und Korrekturen löschen?|Ricalcolare il tabellone e cancellare le correzioni?|Recalcular o tabuleiro e apagar as correções?|Bord opnieuw berekenen en wijzigingen wissen?|Przeliczyć planszę i usunąć poprawki?",
+          ),
+        )
+      )
+        return;
+      buildScan(!scan.swapped);
       paintScan();
     }
     function pointAt(event) {
@@ -2919,24 +3069,27 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
             $("scanInfo").prepend("↻ ");
             return;
           }
-          scan.cells = scan.tilt
-            ? depthLandscape(source, corners, mode)
-            : readLandscape(source, corners, mode);
-          if (!scan.tilt)
-            for (const c of scan.cells)
-              if (c.kind === 1 || c.kind === 2) c.unsure = true;
-          scan.index = Math.max(
-            0,
-            scan.cells.findIndex((c) => c.unsure),
-          );
+          const len = (i) =>
+            Math.hypot(
+              corners[i].x - corners[(i + 1) % 4].x,
+              corners[i].y - corners[(i + 1) % 4].y,
+            );
+          buildScan(!!mode && len(0) + len(2) < 1.17 * (len(1) + len(3)));
         }
       } else {
-        const distances = cells.map((c) => Math.hypot(c.x - x, c.z - y));
+        const { left, top, w, h } = scan.crop;
+        const distances = cells.map((c) =>
+          Math.hypot(
+            c.x - left - (x * w) / canvas.width,
+            c.z - top - (y * h) / canvas.height,
+          ),
+        );
         scan.index = distances.indexOf(Math.min(...distances));
       }
       paintScan();
     }
     function changeTile(kind) {
+      scan.changed = true;
       const cell = scan.cells[scan.index];
       if (cell.kind !== kind) cell.h = 1;
       cell.kind = kind;
@@ -2944,6 +3097,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       paintScan();
     }
     function selectHeight(h) {
+      scan.changed = true;
       const cell = scan.cells[scan.index];
       cell.h = h;
       cell.unsure = false;
@@ -2951,8 +3105,20 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
     }
     function paintScan() {
       const { ctx, canvas, source, corners, cells, index } = scan;
-      ctx.putImageData(source, 0, 0);
-      const scale = canvas.width / (canvas.clientWidth || 350);
+      const view = scan.crop;
+      const scale = (view?.w || canvas.width) / (canvas.clientWidth || 350);
+      if (view) {
+        const { left, top, w, h } = view;
+        ctx.setTransform(
+          canvas.width / w,
+          0,
+          0,
+          canvas.height / h,
+          (-left * canvas.width) / w,
+          (-top * canvas.height) / h,
+        );
+        ctx.drawImage(scan.original, 0, 0);
+      } else ctx.putImageData(source, 0, 0);
       function dot(x, y, color, label, active, r, unsure = false) {
         ctx.beginPath();
         ctx.arc(x, y, r, 0, 2 * Math.PI);
@@ -3014,9 +3180,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
             "Les étages sont masqués. Indique les hauteurs des arbres et montagnes.|The layers are hidden. Enter tree and mountain heights.|Capas ocultas. Indica alturas de árboles y montañas.|Ebenen verdeckt. Baum- und Berghöhen angeben.|Livelli nascosti. Indica altezze di alberi e montagne.|Camadas ocultas. Informe as alturas das árvores e montanhas.|Lagen verborgen. Vul hoogtes van bomen en bergen in.|Warstwy są ukryte. Wpisz wysokości drzew i gór.",
           );
       const names = tileNames();
-      const step =
-        Math.hypot(corners[0].x - corners[1].x, corners[0].y - corners[1].y) /
-        (mode ? 6 : 4);
+      const step = scanPitch();
       cells.forEach((c, i) =>
         dot(
           c.x,
@@ -3030,7 +3194,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
               ? "?"
               : "",
           i === index,
-          Math.min(11 * scale, step * 0.29),
+          Math.min(12 * scale, (c.geom?.pitch || step) * 0.29),
           c.unsure,
         ),
       );
@@ -3121,7 +3285,16 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
             " pts",
           "applyScan()",
         ) +
-        btn(reset, "resetCorners()", "mini");
+        '<div class="palette">' +
+        btn(
+          tx(
+            "↔ Changer l’orientation de la grille|↔ Switch grid orientation|↔ Cambiar orientación de la cuadrícula|↔ Raster drehen|↔ Cambia orientamento griglia|↔ Mudar orientação da grelha|↔ Raster draaien|↔ Zmień orientację siatki",
+          ),
+          "swapGrid()",
+          "",
+        ) +
+        btn(reset, "resetCorners()", "") +
+        "</div>";
       stackZoom(own);
     }
     function applyScan() {
