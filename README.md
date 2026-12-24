@@ -1,12 +1,20 @@
-# Yuzu Score
+# yuzuscore
+
+[Jouer dans le navigateur](https://sousoulebarbu.github.io/yuzuscore/)
+
+Un compteur pour Skull King, Harmonies et Azul, disponible en français, anglais, allemand, espagnol, italien, néerlandais, polonais et portugais. La langue peut être changée en pleine partie.
 
 ## Android
 
-Yuzu Score 1.0.0 · `com.sousoulebarbu.yuzuscore` · Android 8 ou plus récent. La version Android intègre la page en local et ne demande aucune permission réseau.
+yuzuscore 1.1.0 · `com.sousoulebarbu.yuzuscore` · Android 8 ou plus récent. La version Android intègre la page en local et ne demande aucune permission réseau. Pour conserver vos parties, installez la mise à jour sans désinstaller l’application.
 
 Avec le JDK 17, Android SDK 35, les build-tools 35.0.0 et ANDROID_HOME configuré, lancez `./android/build.ps1` dans PowerShell pour produire un APK non signé. Les clés de signature restent hors du dépôt.
 
-Choisissez le jeu, le mode de comptage et les joueurs. Les parties sont enregistrées dans le navigateur, sur cet appareil. Pour jouer hors connexion, téléchargez index.html et ouvrez-le dans un navigateur. La copie locale et le site ont des historiques distincts.
+## Commencer une partie
+
+Choisissez le jeu et le mode de comptage. Saisissez les prénoms ou touchez un nom récent pour l’ajouter. Les pastilles de couleur permettent de retrouver les joueurs dans le tableau des scores. Chaque modification est enregistrée sur cet appareil.
+
+Pour jouer hors connexion, téléchargez index.html et ouvrez-le dans un navigateur. La copie locale, le site et l’application Android ont des historiques distincts.
 
 ## Skull King
 
@@ -17,7 +25,7 @@ Saisissez les paris, puis les plis remportés. Les bonus sont saisis en points. 
 
 ## Harmonies
 
-Saisissez les quantités de paysages admissibles, puis les points des cartes. Les cubes Animal servent au départage. [Règles](https://cdn.svc.asmodee.net/production-libellud/uploads/2024/12/HARMONIES_Rules_FR.pdf)
+Une colonne par personne, pour 1 à 4 joueurs. En mode débutant, saisissez les quantités de paysages admissibles par hauteur, puis les points des cartes. En mode avancé, entrez directement les points obtenus par catégorie. Sélectionnez la rivière ou les îles selon le plateau. Les cubes Animal servent au départage. [Règles](https://cdn.svc.asmodee.net/production-libellud/uploads/2024/12/HARMONIES_Rules_FR.pdf)
 
 ## Azul
 

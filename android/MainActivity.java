@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.*;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
 import java.io.IOException;
 
 public class MainActivity extends Activity {
@@ -32,16 +34,27 @@ public class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain", "UTF-8", null);
             }
         });
-        if (android.os.Build.VERSION.SDK_INT >= 35) {
-            web.setOnApplyWindowInsetsListener((view, insets) -> {
-                if (view.getWindowInsetsController() != null)
-                    view.getWindowInsetsController().setSystemBarsAppearance(24,24);
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+        // Keep the entire browser viewport inside the safe area, including sticky elements.
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(0xfffaf7ef);
+        frame.addView(web, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(0);
+            getWindow().setNavigationBarColor(0);
+            frame.setOnApplyWindowInsetsListener((view, insets) -> {
+                WindowInsetsController controller = view.getWindowInsetsController();
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                if (controller != null) controller.setSystemBarsAppearance(light, light);
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsets.CONSUMED;
             });
         }
-        setContentView(web);
+        setContentView(frame);
+        frame.requestApplyInsets();
         web.loadUrl(PAGE);
     }
 
