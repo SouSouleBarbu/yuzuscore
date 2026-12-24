@@ -6,7 +6,7 @@ Un compteur pour Skull King, Harmonies et Azul, disponible en français, anglais
 
 ## Android
 
-yuzuscore 1.2.0 · `com.sousoulebarbu.yuzuscore` · Android 8 ou plus récent avec une WebView à jour. La version Android intègre la page en local et ne demande aucune permission réseau. Pour conserver vos parties, installez la mise à jour sans désinstaller l’application.
+yuzuscore 1.3.0 · `com.sousoulebarbu.yuzuscore` · Android 8 ou plus récent avec une WebView à jour. La version Android intègre la page en local et ne demande aucune permission réseau. Pour conserver vos parties, installez la mise à jour sans désinstaller l’application.
 
 Avec le JDK 17, Android SDK 35, les build-tools 35.0.0 et ANDROID_HOME configuré, lancez `./android/build.ps1` dans PowerShell pour produire un APK non signé. Les clés de signature restent hors du dépôt.
 
@@ -25,15 +25,17 @@ Saisissez les paris, puis les plis remportés. Les bonus sont saisis en points. 
 
 ## Harmonies
 
-Une colonne par personne, pour 1 à 4 joueurs. En mode débutant, saisissez les quantités de paysages admissibles par hauteur, puis les points des cartes. En mode avancé, entrez directement les points obtenus par catégorie. Sélectionnez la rivière ou les îles selon le plateau. Les cubes Animal servent au départage. [Règles](https://cdn.svc.asmodee.net/production-libellud/uploads/2024/12/HARMONIES_Rules_FR.pdf)
+Une colonne par personne, pour 1 à 4 joueurs. En mode débutant, saisissez les quantités de paysages admissibles par hauteur. En mode avancé, entrez directement les points obtenus par catégorie. Sélectionnez la rivière ou les îles selon le plateau.
+
+La ligne **Points des cartes** regroupe les points des cartes Animal et, si vous les utilisez, ceux des Esprits de la nature. Les anciens scores sont additionnés à la réouverture de la grille. En cas d’égalité pour la victoire, indiquez le nombre de cubes Animal posés par les joueurs concernés. Si l’égalité persiste, ils partagent la victoire. [Règles](https://latuiledejeu.com/regles/harmonies.pdf)
 
 ### Reconnaissance photo
 
 1. Choisissez **Photo**, la face du plateau et les joueurs. Touchez le prénom de la personne dont vous voulez compter les points.
-2. Photographiez le plateau de dessus, sous une lumière uniforme, ou choisissez une image. Gardez le bord droit du plateau en haut et le bord arrondi en bas.
-3. Touchez le centre des quatre cases d’angle de la grille, en commençant en haut à gauche et en tournant dans le sens horaire. Utilisez les cases jouables, à l’intérieur des bords du plateau.
-4. Vérifiez les pastilles, en particulier les points d’interrogation. Touchez une case pour corriger sa couleur ou sa hauteur. Une photo du dessus masque les étages inférieurs des piles. La hauteur proposée est donc 1.
-5. Appliquez les paysages puis saisissez les points des cartes Animal et Esprit ainsi que les cubes de départage. Vous pouvez ajuster chaque quantité dans le tableau.
+2. Pour estimer les hauteurs, photographiez en biais sous une lumière uniforme. Partez de la verticale, inclinez le téléphone de 30 à 40° et gardez le bord rectiligne du plateau en haut. Remplissez le cadre sans couper les pièces des coins.
+3. En **vue inclinée**, visez le milieu du bord inférieur de chaque pile d’angle, au contact du plateau. Pour une case vide, visez le bord inférieur de la case. Maintenez le doigt pour ajuster le repère à la loupe. Commencez en haut à gauche puis tournez dans le sens horaire.
+4. L’application compare les contours du sommet, les couleurs des côtés et la perspective pour estimer les hauteurs. Les cercles orange indiquent des lectures incertaines. Touchez une pile pour l’agrandir et corriger sa couleur ou sa hauteur. En **vue de dessus**, pointez plutôt les centres des cases d’angle et renseignez les hauteurs masquées.
+5. Appliquez les paysages puis saisissez le total des points des cartes. Vous pouvez ajuster chaque quantité dans le tableau.
 
 La détection estime la couleur dominante des jetons et calcule les groupes adjacents, les bâtiments admissibles, les montagnes non isolées et le score de l’eau. Les ombres, reflets, cubes et décalages de perspective peuvent fausser le résultat. Les photos sont traitées en mémoire sur l’appareil, sans envoi à un serveur. Seuls les résultats sont conservés. L’accès à la caméra est facultatif.
 

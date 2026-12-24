@@ -1217,6 +1217,79 @@
       margin-top: 10px;
       padding: 14px;
     }
+    #lens[hidden] {
+      display: none;
+    }
+    #lens {
+      position: absolute;
+      width: 112px;
+      height: 112px;
+      margin: 0;
+      max-height: none;
+      pointer-events: none;
+      border: 3px solid white;
+      box-shadow: 0 2px 8px #0005;
+      border-radius: 50%;
+    }
+    #scanBody canvas:not(#detail) {
+      touch-action: none;
+      max-height: 43dvh;
+    }
+    .aim {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.28;
+    }
+    .aim svg {
+      flex-shrink: 0;
+    }
+    .stack-check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    #scanBody #detail {
+      flex: 0 0 94px;
+      width: 94px;
+      height: 94px;
+      margin: 0;
+      background: #eee;
+      pointer-events: none;
+    }
+    .stack-check > div {
+      flex: 1;
+    }
+    .stack-check .palette {
+      margin: 4px 0;
+    }
+    .stack-check .palette button {
+      min-height: 44px;
+      font-size: 17px;
+    }
+    .verify {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+    .verify button {
+      padding: 9px;
+      min-height: 41px;
+      border-radius: 12px;
+      background: #ffe4ad;
+      color: #643600;
+      font-size: 14px;
+      flex: auto;
+    }
+    .verify button:last-child {
+      background: #d9f3ff;
+      color: #154e72;
+    }
+    #tiebreak strong {
+      flex: 1;
+    }
   </style>
   <header>
     <button class="logo" onclick="home()">
@@ -1272,6 +1345,8 @@ Montagnes|Mountains|Montañas|Berge|Montagne|Montanhas|Bergen|Góry
 Rivière|River|Río|Fluss|Fiume|Rio|Rivier|Rzeka
 Arbres|Trees|Árboles|Bäume|Alberi|Árvores|Bomen|Drzewa
 Animaux|Animals|Animales|Tiere|Animali|Animais|Dieren|Zwierzęta
+Points des cartes|Card points|Puntos de cartas|Kartenpunkte|Punti delle carte|Pontos das cartas|Kaartpunten|Punkty z kart
+Égalité en tête|Tie for first|Empate en cabeza|Gleichstand an der Spitze|Parità in testa|Empate na liderança|Gedeelde eerste plaats|Remis na pierwszym miejscu
 Esprits|Spirits|Espíritus|Geister|Spiriti|Espíritos|Geesten|Duchy
 Total|Total|Total|Gesamt|Totale|Total|Totaal|Suma
 Poursuivre la partie|Continue game|Continuar partida|Spiel fortsetzen|Continua la partita|Continuar partida|Spel hervatten|Wznów grę
@@ -2113,6 +2188,9 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         sat = delta / (mx || 1);
       if (mx < 25 || mn > 229) return -1;
       if (sat < 0.19) return mx > 191 ? 0 : 2;
+      // Grey pieces in warm indoor light are often slightly yellow.
+      if (mx < 155 && sat < 0.345 && Math.abs(r - g) < mx * 0.18) return 2;
+      if (mx < 135 && g > r * 0.95 && g > b * 2.2 && r > b * 1.25) return 1;
       const hue =
         60 *
         ((mx === r
@@ -2165,6 +2243,417 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       }
       return cells;
     }
+    // Perspective model for an oblique shot. The anchors follow the front edge
+    // of the bottom discs, never the tops of the four stacks.
+    function depthLandscape(source, corners, side, manualStep = 0) {
+      const { width, height, data } = source,
+        project = projector(corners);
+      const cells = landscapeGrid(side);
+      const spanX = side ? 6 * 0.866 : 4 * 0.9,
+        spanY = side ? 3 : 4;
+      const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
+      const ring = Array.from({ length: 36 }, (_, j) => [
+        Math.cos((j * Math.PI) / 18),
+        Math.sin((j * Math.PI) / 18),
+      ]);
+      function pixel(x, y) {
+        x = Math.round(x);
+        y = Math.round(y);
+        if (x < 0 || y < 0 || x >= width || y >= height) return [0, 0, 0, -1];
+        const k = 4 * (y * width + x),
+          r = data[k],
+          g = data[k + 1],
+          b = data[k + 2];
+        return [r, g, b, terrainColor(r, g, b)];
+      }
+      function geometry(u, v) {
+        const l = project(u - 0.05, v),
+          r = project(u + 0.05, v),
+          t = project(u, v - 0.05),
+          b = project(u, v + 0.05);
+        const ax = ((r.x - l.x) * 10) / spanX,
+          ay = ((r.y - l.y) * 10) / spanX,
+          bx = ((b.x - t.x) * 10) / spanY,
+          by = ((b.y - t.y) * 10) / spanY;
+        const pitch = Math.hypot(ax, bx),
+          run = Math.hypot(ay, by);
+        return {
+          pitch,
+          run,
+          skew: clamp((ax * ay + bx * by) / (pitch * pitch), -0.19, 0.19),
+        };
+      }
+      const mid = geometry(0.5, 0.5);
+      const ratio = mid.run / mid.pitch;
+      const guess = clamp(
+        0.36 * Math.sqrt(Math.max(0, 1 - ratio * ratio)),
+        0.155,
+        0.315,
+      );
+      // Look for both the silhouette of the top and the transition to the
+      // darker side of the cylinder. Disregard amber cubes in the centre.
+      function fit(cell, step) {
+        const { pitch, run, skew } = cell.geom;
+        const rx = pitch * 0.445,
+          ry = run * 0.445;
+        const low = cell.base;
+        const gap = step * pitch;
+        const candidates = [];
+        for (let h = 0; h <= 3; h++) {
+          let best = { score: -Infinity };
+          for (let dx of [0, -0.074, 0.074])
+            for (let dy of [0, -0.065, 0.065]) {
+              const x = low.x + dx * pitch,
+                y = low.y - ry - h * gap + dy * pitch;
+              const freq = Array(7).fill(0);
+              let edge = 0,
+                front = 0;
+              for (const [a, b] of ring) {
+                const sample = (r) =>
+                  pixel(x + a * r * rx, y + (b * ry + a * rx * skew) * r);
+                const inner = sample(0.64),
+                  rim = sample(0.845),
+                  outside = sample(1.09);
+                // The orange cube often projects over the far half of the top face.
+                for (const q of [inner, rim]) {
+                  const amber =
+                    q[0] > q[1] * 1.3 && q[1] > q[2] * 1.35 && q[0] > 82;
+                  const weight = b < -0.28 && amber ? 0.14 : 1;
+                  if (q[3] >= 0)
+                    freq[q[3]] += weight * (q === inner ? 0.81 : 0.99);
+                }
+                const contrast = Math.hypot(
+                  rim[0] - outside[0],
+                  rim[1] - outside[1],
+                  rim[2] - outside[2],
+                );
+                edge += Math.min(1, contrast / 108);
+                if (b > 0.22)
+                  front += clamp(
+                    (rim[0] +
+                      rim[1] +
+                      rim[2] -
+                      outside[0] -
+                      outside[1] -
+                      outside[2]) /
+                      165,
+                    -0.7,
+                    1,
+                  );
+              }
+              const votes = Math.max(...freq),
+                kind = freq.indexOf(votes),
+                purity = votes / Math.max(46, sum(freq));
+              if ((h === 0) !== (kind === 0)) continue;
+              if (h === 3 && kind !== 2 && kind !== 1) continue;
+              if (h === 2 && ![1, 2, 4, 6].includes(kind)) continue;
+              const shift = (Math.abs(dx) + Math.abs(dy)) * 0.78;
+              let score =
+                purity * 1.35 + edge / 36 + (front / 15) * 0.43 - shift;
+              if (!h) score = purity * 2.35 - shift;
+              if (kind === 4) score += h === 2 ? 0.22 : -0.2;
+              if (kind === 2 || kind === 1) {
+                let cube = 0,
+                  highCube = 0,
+                  face = 0;
+                for (const dx of [-0.22, 0, 0.22])
+                  for (const dy of [
+                    -0.95, -0.75, -0.55, -0.36, -0.16, 0.04, 0.24,
+                  ]) {
+                    const [r, g, b] = pixel(x + dx * rx, y + dy * ry);
+                    if (r > 102 && r > g * 1.35 && g > b * 1.38) {
+                      if (dy < -0.5) highCube++;
+                      else if (dy <= 0.04) cube++;
+                    }
+                    if (
+                      kind === 2 &&
+                      Math.abs(dy) < 0.28 &&
+                      Math.max(r, g, b) - Math.min(r, g, b) < 35
+                    )
+                      face += clamp((g - 102) / 65, 0, 1);
+                  }
+                // A cube consistently above the predicted disc suggests that
+                // this candidate misses one or more layers of the stack.
+                score +=
+                  0.062 * cube +
+                  0.045 * face -
+                  0.074 * Math.max(0, highCube - cube);
+              }
+              if (h >= 2) {
+                let support = 0;
+                for (const frac of [-0.57, -0.3, 0, 0.3, 0.57]) {
+                  for (let layer = 0; layer < h - 1; layer++) {
+                    const p = pixel(
+                      x + frac * rx,
+                      low.y -
+                        (layer + 0.5) * gap -
+                        ry * (1 - Math.sqrt(1 - frac * frac)) +
+                        frac * skew * rx,
+                    );
+                    const dark = Math.max(p[0], p[1], p[2]) < 65;
+                    support +=
+                      p[3] === (kind === 1 ? 6 : kind) ||
+                      (kind === 4 && [2, 4, 6].includes(p[3]))
+                        ? 1
+                        : dark
+                          ? 0.52
+                          : 0;
+                  }
+                }
+                score +=
+                  0.57 * (support / (5 * (h - 1)) - 0.66) - 0.04 * (h - 1);
+              }
+              if (score > best.score)
+                best = { kind, h: h || 1, x, z: y, score, purity, offset: dy };
+            }
+          candidates.push(best);
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        const top = candidates[0];
+        if (!Number.isFinite(top.score))
+          return {
+            x: low.x,
+            z: low.y - ry,
+            kind: 0,
+            h: 1,
+            score: 0,
+            unsure: true,
+          };
+        top.margin = top.score - candidates[1].score;
+        top.unsure =
+          top.margin < 0.14 ||
+          top.purity < 0.61 ||
+          top.score < 1.38 ||
+          (!manualStep && ratio > 0.965 && [1, 2].includes(top.kind));
+        return top;
+      }
+      for (const c of cells) {
+        c.base = project(c.u, c.v);
+        c.geom = geometry(c.u, c.v);
+      }
+      let winner;
+      const steps = manualStep
+        ? [manualStep]
+        : [0.12, 0.15, 0.18, 0.21, 0.24, 0.27, 0.3, 0.33];
+      const trials = [];
+      for (const step of steps) {
+        const found = cells.map((c) => fit(c, step));
+        trials.push({ step, found });
+        const score =
+          sum(found.map((f) => f.score)) / cells.length -
+          0.4 * Math.abs(step - guess);
+        if (!winner || score > winner.score) winner = { step, found, score };
+      }
+      // The visible part of each layer increases towards the back of the board.
+      // Use the change of scale between rows as a cue, then let rim evidence
+      // refine the local estimate without fitting an independent camera per piece.
+      const perspective = clamp(
+        geometry(0.5, 1).pitch / geometry(0.5, 0).pitch - 1,
+        0,
+        0.32,
+      );
+      const centre = project(0.5, 0.5);
+      for (const [i, c] of cells.entries()) {
+        const predicted = clamp(
+          winner.step +
+            (0.55 * perspective * Math.max(0, centre.y - c.base.y)) /
+              (spanY * mid.run),
+          0.12,
+          0.33,
+        );
+        const quality = (t) =>
+          t.found[i].score - 4 * Math.abs(t.step - predicted);
+        const local =
+          predicted - winner.step < 0.012
+            ? winner
+            : trials.reduce((a, b) => (quality(b) > quality(a) ? b : a));
+        Object.assign(c, local.found[i], { step: local.step });
+        if (c.h !== winner.found[i].h || c.kind !== winner.found[i].kind)
+          c.unsure = true;
+      }
+      cells.step = winner.step;
+      cells.flat = ratio > 0.965;
+      return cells;
+    }
+
+    function tiltedPrompt() {
+      return tx(
+        "Incline le téléphone de 30 à 40° par rapport à la verticale. Garde la grille droite, les flancs des piles et les quatre cases d’angle visibles. Traitement local.|Tilt the phone 30–40° from overhead. Keep the grid upright and all corners and stack sides visible. Processed locally.|Inclina el móvil 30–40° desde la vertical. Mantén recta la cuadrícula y muestra los lados de las pilas y las cuatro esquinas. Proceso local.|Handy 30–40° aus der Senkrechten neigen. Raster gerade halten, Stapelseiten und vier Ecken zeigen. Lokale Verarbeitung.|Inclina il telefono di 30–40° dalla verticale. Tieni dritta la griglia e mostra lati delle pile e angoli. Analisi locale.|Incline o telefone 30–40° da vertical. Mostre os lados das pilhas e os quatro cantos. Análise local.|Kantel 30–40° vanuit de verticale stand. Houd het bord recht en alle hoeken en stapels zichtbaar. Lokale verwerking.|Odchyl telefon o 30–40° od pionu. Pokaż boki stosów i cztery rogi. Analiza lokalna.",
+      );
+    }
+    function aimHelp() {
+      const target = tx(
+        "Vise le bas de chaque pile d’angle, là où elle touche le plateau. Si la case est vide, vise son bord inférieur.|Mark the bottom of each corner stack where it meets the board. For an empty space, mark the lower edge.|Marca la base de las pilas de las esquinas donde tocan el tablero. Si están vacías, el borde inferior.|Unteren Rand der Eckstapel am Brett markieren. Bei leeren Feldern den unteren Rand nehmen.|Segna la base delle pile agli angoli, a contatto col tabellone. Per le caselle vuote, il bordo inferiore.|Marque a base das pilhas de canto onde tocam o tabuleiro. Em casas vazias, a borda inferior.|Tik op de onderrand van elke hoekstapel op het bord. Tik bij een leeg vak op de onderrand.|Zaznacz spód stosów w rogach, przy planszy. Przy pustym polu wybierz dolną krawędź.",
+      );
+      const figure =
+        '<svg width="66" height="66" viewBox="0 0 74 75" aria-hidden="true"><path fill="#eee4ce" d="M1 52 30 35 73 47 39 69Z"/>' +
+        [30, 18, 6]
+          .map(
+            (y, i) =>
+              '<g transform="translate(0 ' +
+              y +
+              ')"><path d="M13 11v12a24 10 0 0 0 48 0V11" fill="' +
+              (i === 2 ? "#46774d" : "#925738") +
+              '" stroke="#43302c"/><ellipse cx="37" cy="11" rx="24" ry="10" fill="' +
+              (i === 2 ? "#95c865" : "#b37a57") +
+              '" stroke="#43302c"/></g>',
+          )
+          .join("") +
+        '<circle cx="37" cy="63" r="7" stroke="white" fill="#ff5637" stroke-width="2"/><path stroke="white" stroke-width="2" d="M33 63h8m-4-4v8"/></svg>';
+      return (
+        '<span class="aim">' + figure + "<span>" + target + "</span></span>"
+      );
+    }
+    function switchView(tilt) {
+      scan.tilt = tilt;
+      resetCorners();
+    }
+    function aimControls() {
+      const choices = [
+        tx(
+          "Vue inclinée|Angled|Inclinada|Schräg|Inclinata|Inclinada|Schuin|Pod kątem",
+        ),
+        tx(
+          "Vue de dessus|From above|Desde arriba|Von oben|Dall’alto|De cima|Van boven|Z góry",
+        ),
+      ];
+      return (
+        '<div class="palette">' +
+        choices
+          .map(
+            (t, i) =>
+              '<button aria-pressed="' +
+              (scan.tilt === (i === 0)) +
+              '" onclick="switchView(' +
+              (i === 0) +
+              ')">' +
+              t +
+              "</button>",
+          )
+          .join("") +
+        "</div>"
+      );
+    }
+    function pinLoupe(canvas) {
+      const magnifier = document.createElement("canvas");
+      magnifier.id = "lens";
+      magnifier.width = magnifier.height = 224;
+      magnifier.hidden = true;
+      scanModal.append(magnifier);
+      const ctx = magnifier.getContext("2d");
+      function zoom(e) {
+        if (scan.cells.length || !canvas.hasPointerCapture(e.pointerId)) return;
+        const box = canvas.getBoundingClientRect(),
+          m = scanModal.getBoundingClientRect(),
+          size = canvas.width / box.width;
+        const x = e.clientX - box.left,
+          y = e.clientY - box.top;
+        magnifier.hidden = false;
+        magnifier.style.left =
+          (e.clientX - m.left > m.width / 2 ? 10 : m.width - 122) + "px";
+        magnifier.style.top =
+          scanModal.scrollTop +
+          Math.max(14, Math.min(m.height - 120, e.clientY - m.top - 90)) +
+          "px";
+        ctx.fillStyle = "#212337";
+        ctx.fillRect(0, 0, 224, 224);
+        ctx.drawImage(
+          canvas,
+          (x - 26) * size,
+          (y - 26) * size,
+          52 * size,
+          52 * size,
+          0,
+          0,
+          224,
+          224,
+        );
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(87, 112);
+        ctx.lineTo(137, 112);
+        ctx.moveTo(112, 87);
+        ctx.lineTo(112, 137);
+        ctx.stroke();
+        ctx.strokeStyle = "#ee482b";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      canvas.onpointerdown = (e) => {
+        if (e.isPrimary) {
+          canvas.setPointerCapture(e.pointerId);
+          zoom(e);
+        }
+      };
+      canvas.onpointermove = zoom;
+      canvas.onpointercancel = () => (magnifier.hidden = true);
+      canvas.onpointerup = (e) => {
+        if (!e.isPrimary) return;
+        magnifier.hidden = true;
+        const rect = canvas.getBoundingClientRect();
+        if (
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom
+        )
+          pointAt(e);
+      };
+    }
+    function nextReview() {
+      const cells = scan.cells;
+      for (let n = 1; n <= cells.length; n++) {
+        const j = (scan.index + n) % cells.length;
+        if (cells[j].unsure) {
+          scan.index = j;
+          break;
+        }
+      }
+      paintScan();
+    }
+    function reviewCell() {
+      scan.cells[scan.index].unsure = false;
+      nextReview();
+    }
+    function stackZoom(cell) {
+      const pane = $("detail");
+      const { source, canvas, ctx, cells } = scan;
+      const radius =
+        cell.geom?.pitch ||
+        Math.hypot(
+          scan.corners[0].x - scan.corners[1].x,
+          scan.corners[0].y - scan.corners[1].y,
+        ) / (mode ? 6 : 4);
+      const size = radius * 1.95;
+      const x = cell.x,
+        y = cell.base ? cell.base.y - size * 0.5 : cell.z;
+      const dest = pane.getContext("2d");
+      dest.drawImage(
+        scan.original,
+        x - size / 2,
+        y - size / 2,
+        size,
+        size,
+        0,
+        0,
+        192,
+        192,
+      );
+      if (cell.base) {
+        // Show the estimated front seams beside the stack, never over the token face.
+        dest.strokeStyle = "#fff";
+        dest.lineWidth = 4;
+        for (let n = 0; n <= cell.h; n++) {
+          const z = 181 - (n * radius * cell.step * 192) / size;
+          dest.beginPath();
+          dest.moveTo(22, z);
+          dest.lineTo(43, z);
+          dest.stroke();
+        }
+      }
+    }
+
     function landscapeCounts(cells, side) {
       const out = Array(9).fill(0);
       const at = (i) => cells[i].kind;
@@ -2265,7 +2754,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       }
     });
     function openScan(i) {
-      scan = { i, corners: [], cells: [], index: 0 };
+      scan = { i, corners: [], cells: [], index: 0, tilt: true };
       scanModal.innerHTML =
         '<div class="row scan-name"><strong class="name">Harmonies · ' +
         esc(s.names[i]) +
@@ -2276,9 +2765,6 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       scanModal.showModal();
     }
     function scanStart(error = false) {
-      const help = tx(
-        "Photographie le plateau de dessus, bien éclairé, les quatre coins de la grille visibles. La photo reste sur cet appareil.|Take a well-lit photo from above with all four grid corners visible. The photo stays on this device.|Fotografía el tablero desde arriba con buena luz y las cuatro esquinas visibles. La foto se queda aquí.|Von oben bei gutem Licht alle vier Ecken aufnehmen. Das Bild bleibt auf diesem Gerät.|Inquadra dall’alto i quattro angoli con buona luce. La foto resta sul dispositivo.|Fotografe de cima com boa luz e os quatro cantos visíveis. A foto fica no aparelho.|Fotografeer van boven bij goed licht met vier hoeken in beeld. De foto blijft op dit apparaat.|Zrób zdjęcie z góry przy dobrym świetle, z widocznymi rogami. Zdjęcie pozostaje na urządzeniu.",
-      );
       const take = tx(
         "Prendre une photo|Take a photo|Tomar foto|Fotografieren|Scatta foto|Tirar foto|Foto maken|Zrób zdjęcie",
       );
@@ -2292,7 +2778,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         "<small>" +
         tr(modes[1][mode]) +
         "</small><p>" +
-        help +
+        tiltedPrompt() +
         "</p>" +
         (error
           ? '<p class="warn">' +
@@ -2379,7 +2865,12 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       scan.source = context.getImageData(0, 0, canvas.width, canvas.height);
       scan.canvas = canvas;
       scan.ctx = context;
-      canvas.onclick = pointAt;
+      scan.original = document.createElement("canvas");
+      scan.original.width = canvas.width;
+      scan.original.height = canvas.height;
+      scan.original.getContext("2d").putImageData(scan.source, 0, 0);
+      $("lens")?.remove();
+      pinLoupe(canvas);
       $("scanBody").replaceChildren();
       const info = document.createElement("p");
       info.id = "scanInfo";
@@ -2428,12 +2919,15 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
             $("scanInfo").prepend("↻ ");
             return;
           }
-          scan.cells = readLandscape(source, corners, mode);
+          scan.cells = scan.tilt
+            ? depthLandscape(source, corners, mode)
+            : readLandscape(source, corners, mode);
+          if (!scan.tilt)
+            for (const c of scan.cells)
+              if (c.kind === 1 || c.kind === 2) c.unsure = true;
           scan.index = Math.max(
             0,
-            scan.cells.findIndex(
-              (c) => c.unsure || c.kind === 1 || c.kind === 2,
-            ),
+            scan.cells.findIndex((c) => c.unsure),
           );
         }
       } else {
@@ -2444,9 +2938,9 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
     }
     function changeTile(kind) {
       const cell = scan.cells[scan.index];
+      if (cell.kind !== kind) cell.h = 1;
       cell.kind = kind;
-      cell.unsure = false;
-      cell.h = 1;
+      cell.unsure = kind === 1 || kind === 2;
       paintScan();
     }
     function selectHeight(h) {
@@ -2459,13 +2953,18 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       const { ctx, canvas, source, corners, cells, index } = scan;
       ctx.putImageData(source, 0, 0);
       const scale = canvas.width / (canvas.clientWidth || 350);
-      function dot(x, y, color, label, active, r) {
+      function dot(x, y, color, label, active, r, unsure = false) {
         ctx.beginPath();
         ctx.arc(x, y, r, 0, 2 * Math.PI);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.strokeStyle = active ? "#ffeb66" : "#fff";
-        ctx.lineWidth = (active ? 3 : 1.6) * scale;
+        if (active) {
+          ctx.strokeStyle = "#10253d";
+          ctx.lineWidth = 7 * scale;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = unsure ? "#ff911c" : active ? "#95ebff" : "#fff";
+        ctx.lineWidth = (active || unsure ? 3 : 1.6) * scale;
         ctx.stroke();
         ctx.fillStyle = color === tileColors[0] ? "#222" : "white";
         ctx.font = "bold " + 1.16 * r + "px system-ui";
@@ -2482,7 +2981,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           "Touche le centre des quatre cases d’angle, dans cet ordre|Tap the centres of the four corner spaces in order|Toca el centro de las cuatro casillas de las esquinas en orden|Tippe der Reihe nach in die Mitte der vier Eckfelder|Tocca in ordine il centro delle quattro caselle d’angolo|Toque no centro dos quatro cantos na ordem|Tik in volgorde op het midden van de vier hoekvakken|Dotknij kolejno środków czterech narożnych pól",
         );
         $("scanInfo").innerHTML =
-          instructions +
+          aimControls() +
+          (scan.tilt ? aimHelp() : instructions) +
           "<br>" +
           ["↖", "↗", "↘", "↙"]
             .map(
@@ -2506,10 +3006,13 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           "</div>";
         return;
       }
-      const info = tx(
-        "Vérifie les couleurs et les hauteurs (1 par défaut). Touche une case pour la corriger.|Check colors and heights (default 1). Tap a space to edit.|Verifica colores y alturas (1 por defecto). Toca para corregir.|Farben und Höhen (Standard 1) prüfen. Zum Ändern antippen.|Verifica colori e altezze (1 iniziale). Tocca per correggere.|Confira cores e alturas (padrão 1). Toque para corrigir.|Controleer kleuren en hoogtes (standaard 1). Tik om te wijzigen.|Sprawdź kolory i wysokości (domyślnie 1). Dotknij, by poprawić.",
-      );
-      $("scanInfo").textContent = info;
+      $("scanInfo").textContent = scan.tilt
+        ? tx(
+            "Hauteurs estimées. Vérifie les pastilles cerclées d’orange. Touche une case pour la corriger.|Estimated heights. Check orange rings. Tap a space to edit.|Alturas estimadas. Revisa los anillos naranjas. Toca para corregir.|Geschätzte Höhen. Orange Ringe prüfen. Zum Ändern antippen.|Altezze stimate. Controlla i cerchi arancioni. Tocca per correggere.|Alturas estimadas. Confira os anéis laranja. Toque para corrigir.|Geschatte hoogtes. Controleer oranje ringen. Tik om te wijzigen.|Szacowane wysokości. Sprawdź pomarańczowe pola. Dotknij, by poprawić.",
+          )
+        : tx(
+            "Les étages sont masqués. Indique les hauteurs des arbres et montagnes.|The layers are hidden. Enter tree and mountain heights.|Capas ocultas. Indica alturas de árboles y montañas.|Ebenen verdeckt. Baum- und Berghöhen angeben.|Livelli nascosti. Indica altezze di alberi e montagne.|Camadas ocultas. Informe as alturas das árvores e montanhas.|Lagen verborgen. Vul hoogtes van bomen en bergen in.|Warstwy są ukryte. Wpisz wysokości drzew i gór.",
+          );
       const names = tileNames();
       const step =
         Math.hypot(corners[0].x - corners[1].x, corners[0].y - corners[1].y) /
@@ -2519,15 +3022,73 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           c.x,
           c.z,
           tileColors[c.kind],
-          c.unsure ? "?" : c.kind === 1 || c.kind === 2 ? c.h : "",
+          c.kind === 1 || c.kind === 2
+            ? !scan.tilt && c.unsure
+              ? "?"
+              : c.h
+            : c.unsure
+              ? "?"
+              : "",
           i === index,
           Math.min(11 * scale, step * 0.29),
+          c.unsure,
         ),
       );
       const own = cells[index],
         out = landscapeCounts(cells, mode);
       const total = nature(out.concat([0, 0, 0]), mode);
+      const count = cells.filter((c) => c.unsure).length;
+      const tower = own.kind === 1 || own.kind === 2;
+      const review = count
+        ? '<div class="verify">' +
+          btn(
+            tx(
+              "À vérifier|Review|Revisar|Prüfen|Verifica|Verificar|Controle|Sprawdź",
+            ) +
+              " · " +
+              count +
+              " →",
+            "nextReview()",
+            "",
+          ) +
+          (own.unsure
+            ? btn(
+                "✓ " +
+                  tx(
+                    "Confirmer|Confirm|Confirmar|Bestätigen|Conferma|Confirmar|Bevestig|Zatwierdź",
+                  ),
+                "reviewCell()",
+                "",
+              )
+            : "") +
+          "</div>"
+        : "";
       options.innerHTML =
+        '<div class="stack-check"><canvas id="detail" width="192" height="192"></canvas><div><strong>' +
+        names[own.kind] +
+        "</strong>" +
+        (tower
+          ? '<div class="palette height">' +
+            [1, 2, 3]
+              .map(
+                (h) =>
+                  '<button aria-pressed="' +
+                  (own.h === h && (scan.tilt || !own.unsure)) +
+                  '" onclick="selectHeight(' +
+                  h +
+                  ')">' +
+                  h +
+                  "</button>",
+              )
+              .join("") +
+            "</div><small>" +
+            tx(
+              "Nombre d’étages|Stack height|Altura|Höhe|Altezza|Altura|Hoogte|Wysokość",
+            ) +
+            "</small>"
+          : "") +
+        "</div></div>" +
+        review +
         '<div class="palette">' +
         names
           .map(
@@ -2544,28 +3105,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           )
           .join("") +
         "</div>" +
-        (own.kind === 1 || own.kind === 2
-          ? '<div class="palette height"><small style="align-self:center">' +
-            tx("Hauteur|Height|Altura|Höhe|Altezza|Altura|Hoogte|Wysokość") +
-            "</small>" +
-            [1, 2, 3]
-              .map(
-                (h) =>
-                  '<button aria-pressed="' +
-                  (h === own.h) +
-                  '" onclick="selectHeight(' +
-                  h +
-                  ')">' +
-                  h +
-                  "</button>",
-              )
-              .join("") +
-            "</div>"
-          : "") +
         "<small>" +
-        tr("Animaux") +
-        " &amp; " +
-        tr("Esprits") +
+        tr("Points des cartes") +
         " · " +
         tx(
           "à saisir dans le tableau|enter in the table|anotar en la tabla|in Tabelle eintragen|inserire in tabella|inserir na tabela|invullen in tabel|wpisz w tabeli",
@@ -2581,6 +3122,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           "applyScan()",
         ) +
         btn(reset, "resetCorners()", "mini");
+      stackZoom(own);
     }
     function applyScan() {
       if (!scan?.cells.length) return;
@@ -2606,15 +3148,9 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       const water = mode ? "Îles" : "Rivière";
       const rows =
         level === 1
-          ? [
-              "Forêts",
-              "Montagnes",
-              "Prairies",
-              "Bâtiments",
-              water,
-              "Animaux",
-              "Esprits",
-            ].map((x, i) => [i, x, "", i])
+          ? ["Forêts", "Montagnes", "Prairies", "Bâtiments", water].map(
+              (x, i) => [i, x, "", i],
+            )
           : [
               ...[0, 1, 2].map((i) => [
                 i,
@@ -2636,12 +3172,19 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
                 mode ? "5 pts par île" : "La plus longue uniquement",
                 4,
               ],
-              [9, "Animaux", "En points", 5],
-              [10, "Esprits", "En points", 6],
             ];
-      return [...rows, [11, "Cubes Animal posés", "Pour les égalités", 7]];
+      return [
+        ...rows,
+        [level === 1 ? 5 : 9, "Points des cartes", "Animaux + Esprits", 5],
+      ];
     }
     function drawNature(edit) {
+      // Combine old card fields on opening a sheet, keeping historical totals intact.
+      const cardIndex = level === 1 ? 5 : 9;
+      for (const row of s.data) {
+        row[cardIndex] += row[cardIndex + 1] || 0;
+        row[cardIndex + 1] = 0;
+      }
       const lands = [
         "#479961",
         "#959aaf",
@@ -2808,8 +3351,53 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       wrap(html);
       refresh();
     }
-    function advance(last = false) {
+    function askCubes(leaders, score) {
+      const dialog = document.createElement("dialog");
+      dialog.id = "tiebreak";
+      const entries = leaders
+        .map(
+          (i) =>
+            '<div class="row box">' +
+            marker(i, s.names[i]) +
+            '<strong class="name">' +
+            esc(s.names[i]) +
+            '</strong><input type="number" step="1" min="0" max="99" inputmode="numeric" required onfocus="this.select()" value="' +
+            (s.data[i][11] || 0) +
+            '" aria-label="' +
+            esc(s.names[i]) +
+            '"></div>',
+        )
+        .join("");
+      dialog.innerHTML = translateHTML(
+        "<h2>Égalité en tête · " +
+          score +
+          " pts</h2><p>Cubes Animal posés</p><form>" +
+          entries +
+          '<button type="submit" class="action">Voir le classement</button><button type="button" class="action sub" onclick="this.closest(\'dialog\').close()">Retour</button></form>',
+      );
+      dialog.onclose = () => dialog.remove();
+      dialog.querySelector("form").onsubmit = (e) => {
+        e.preventDefault();
+        dialog
+          .querySelectorAll("input")
+          .forEach((el, j) => (s.data[leaders[j]][11] = +el.value));
+        dialog.close();
+        advance(false, true);
+      };
+      document.body.appendChild(dialog);
+      dialog.showModal();
+    }
+    function advance(last = false, cubesReady = false) {
       if (s.stage === "bet") return change("tricks");
+      if (s.stage === "nature") {
+        const scores = s.data.map((a) => nature(a, mode, level));
+        const best = Math.max(...scores);
+        const leaders = scores.flatMap((v, i) => (v === best ? [i] : []));
+        if (leaders.length > 1 && !cubesReady) return askCubes(leaders, best);
+        s.data.forEach((a, i) => {
+          if (leaders.length < 2 || !leaders.includes(i)) a[11] = 0;
+        });
+      }
       let editing = s.idx < s.rounds.length;
       let { stage, data, cards, lost } = s;
       s.rounds[s.idx] = { stage, data, cards, lost };
@@ -2927,14 +3515,19 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       g = s.g;
       mode = s.mode;
       level = s.level || 0;
-      let t = totals(),
-        rank = s.names
-          .map((n, i) => ({
-            n: esc(n),
-            v: t[i],
-            tie: g && s.done ? s.rounds.at(-1).data[i][g === 1 ? 11 : 1] : 0,
-          }))
-          .sort((a, b) => b.v - a.v || b.tie - a.tie);
+      const t = totals(),
+        first = Math.max(...t),
+        tieAtTop = t.filter((v) => v === first).length > 1;
+      let rank = s.names
+        .map((n, i) => ({
+          n: esc(n),
+          v: t[i],
+          tie:
+            g && s.done && (g !== 1 || (tieAtTop && t[i] === first))
+              ? s.rounds.at(-1).data[i][g === 1 ? 11 : 1]
+              : 0,
+        }))
+        .sort((a, b) => b.v - a.v || b.tie - a.tie);
       let same = (a, b) => a.v === b.v && a.tie === b.tie;
       let winners = rank
         .filter((a) => same(a, rank[0]))
@@ -2968,7 +3561,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
                 " pts</b></div>",
             )
             .join("") +
-          (g && s.done
+          (g && s.done && (g !== 1 || tieAtTop)
             ? "<small>Départage par " +
               (g === 1
                 ? "nombre de cubes Animal posés"
