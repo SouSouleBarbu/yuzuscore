@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta name="theme-color" content="#faf7ef" /><title>
+    Pliko · Compteur de points
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #faf7ef;
+      color: #212337;
+      font:
+        16px system-ui,
+        sans-serif;
+      --ink: #212337;
+      --line: #dedbd3;
+      --accent: #ff6848;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: none;
+      border: 0;
+      padding: 0;
+      font-weight: 700;
+      touch-action: manipulation;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #498cc7;
+    }
+    header,
+    main {
+      max-width: 1120px;
+      padding: 0 28px;
+      margin: auto;
+    }
+    header,
+    .row,
+    .logo,
+    .pill,
+    .action,
+    .score {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      height: 94px;
+    }
+    .logo {
+      font-size: 32px;
+      font-weight: 950;
+      letter-spacing: -2px;
+      gap: 9px;
+    }
+    .logo svg {
+      transform: rotate(-12deg);
+    }
+    .pill {
+      font-size: 14px;
+      border: 1px solid var(--line);
+      border-radius: 40px;
+      padding: 11px 16px;
+      gap: 8px;
+      background: #fffdf8;
+    }
+    main {
+      padding-bottom: 60px;
+    }
+    .intro {
+      margin: 64px 0 36px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(34px, 5vw, 58px);
+      letter-spacing: -0.055em;
+      line-height: 1.08;
+      font-weight: 850;
+    }
+    h2 {
+      font-size: 24px;
+      letter-spacing: -0.04em;
+    }
+    p,
+    small {
+      color: #626377;
+      line-height: 1.5;
+    }
+    p {
+      margin-top: 10px;
+    }
+    small {
+      font-size: 14px;
+      font-weight: 500;
+      display: block;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+    .game,
+    .box {
+      background: #fffefa;
+      border: 1px solid var(--line);
+      border-radius: 23px;
+      overflow: hidden;
+      text-align: left;
+    }
+    .game {
+      transition: 0.18s;
+      box-shadow: 0 4px 0 #2522370b;
+    }
+    .game:hover,
+    .choice:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 18px #25223710;
+    }
+    .art {
+      display: block;
+      width: 100%;
+    }
+    .caption {
+      padding: 21px;
+    }
+    .caption b {
+      font-size: 25px;
+      letter-spacing: -1px;
+    }
+    .caption small {
+      margin-top: 4px;
+    }
+    .arrow {
+      background: var(--ink);
+      color: white;
+      width: 41px;
+      height: 41px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    .narrow {
+      max-width: 670px;
+      margin: 26px auto;
+    }
+    .back {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    .narrow h1 {
+      font-size: 36px;
+      margin-bottom: 20px;
+    }
+    .box {
+      padding: 18px;
+      margin: 12px 0;
+      border-radius: 17px;
+    }
+    .choice {
+      width: 100%;
+      transition: 0.18s;
+      font-size: 19px;
+    }
+    .choice small {
+      margin-top: 5px;
+    }
+    .action {
+      justify-content: center;
+      padding: 16px 21px;
+      border-radius: 16px;
+      background: var(--ink);
+      color: white;
+      width: 100%;
+      margin-top: 18px;
+    }
+    .action:hover,
+    .game:hover .arrow {
+      background: #414563;
+    }
+    .sub {
+      background: #ebe9e2;
+      color: var(--ink);
+    }
+    input {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px;
+      min-width: 0;
+      width: 100%;
+    }
+    input[type="number"] {
+      width: 76px;
+      text-align: center;
+      appearance: textfield;
+    }
+    input::-webkit-inner-spin-button {
+      appearance: none;
+    }
+    .avatar,
+    .step {
+      display: grid;
+      place-items: center;
+      background: #ffddbb;
+      min-width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-weight: 850;
+    }
+    .step {
+      background: #efeee9;
+      font-size: 21px;
+    }
+    .sticky {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #faf7ef;
+      padding: 10px 0;
+    }
+    .board {
+      background: var(--ink);
+      color: white;
+      border-radius: 18px;
+      padding: 16px;
+    }
+    .board .row {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .board small {
+      color: #ffdc95;
+    }
+    .scores {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .score {
+      gap: 5px;
+      background: #ffffff16;
+      padding: 6px 9px;
+      border-radius: 9px;
+      font-size: 14px;
+    }
+    .score span {
+      max-width: 106px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .score b {
+      color: #ffdc95;
+    }
+    .fields {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .field {
+      padding: 10px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .field:last-child {
+      border: 0;
+    }
+    .tag {
+      color: #157357;
+      font-weight: 750;
+    }
+    .name {
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .warn {
+      color: #ae3a28;
+    }
+    .center {
+      text-align: center;
+    }
+    .end {
+      padding: 26px;
+      background: #ffdc95;
+    }
+    .muted {
+      color: #6e6f80;
+      font-size: 14px;
+    }
+    .foot {
+      margin-top: 26px;
+      text-align: center;
+    }
+    details {
+      margin-top: 16px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    td,
+    th {
+      padding: 9px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    .section {
+      margin: 16px 0;
+    }
+    .resume {
+      margin-top: 26px;
+    }
+    .mini {
+      font-size: 14px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    @media (max-width: 740px) {
+      header,
+      main {
+        padding-left: 17px;
+        padding-right: 17px;
+      }
+      header {
+        height: 74px;
+      }
+      .logo {
+        font-size: 28px;
+      }
+      .intro {
+        margin: 33px 0 24px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      .game {
+        display: flex;
+        align-items: stretch;
+        border-radius: 18px;
+      }
+      .art {
+        width: 38%;
+        min-height: 133px;
+        height: auto;
+      }
+      .caption {
+        flex: 1;
+        padding: 13px;
+        gap: 5px;
+      }
+      .caption b {
+        font-size: 20px;
+      }
+      .arrow {
+        width: 32px;
+        height: 32px;
+      }
+      .box {
+        padding: 14px;
+      }
+      .score {
+        font-size: 13px;
+        padding: 5px;
+      }
+      .narrow {
+        margin-top: 14px;
+      }
+      .narrow h1 {
+        font-size: 31px;
+      }
+      .board {
+        padding: 12px;
+      }
+      .row {
+        gap: 7px;
+      }
+      .fields {
+        gap: 5px;
+      }
+      .pill {
+        padding: 10px 13px;
+      }
+      .fields input {
+        width: 55px;
+      }
+      .score span {
+        max-width: 76px;
+      }
+    }
+  </style>
+  <header>
+    <button class="logo" onclick="home()">
+      <svg width="37" height="37" viewBox="0 0 40 40">
+        <rect width="40" height="40" rx="11" fill="#ff6546" />
+        <path
+          stroke="white"
+          stroke-width="7"
+          stroke-linecap="round"
+          d="M11 11h0M20 20h0M29 29h0"
+        /></svg
+      >Pliko</button
+    ><button class="pill" onclick="historyPage()">
+      <svg
+        width="19"
+        height="19"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2" /></svg
+      >Historique
+    </button>
+  </header>
+  <main id="app"></main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      root = $("app"),
+      games = ["Skull King", "Harmonies", "Azul"],
+      modes = [
+        ["Classique", "Rascal"],
+        ["Face A · Rivière", "Face B · Îles"],
+        ["Manche par manche", "Décompte final"],
+      ],
+      desc = [
+        [
+          "20 points par pli réussi. Les paris à zéro valent 10 points par carte, gagnés ou perdus.",
+          "10 points par carte si le pari est exact, la moitié à un pli près. Variante maison : bonus sur pari exact uniquement.",
+        ],
+        [
+          "Mesurez la plus longue rivière du plateau.",
+          "Comptez les îles séparées par l’eau.",
+        ],
+        [
+          "Ajoutez les points du mur et les pénalités du plancher à chaque manche.",
+          "Reprenez la piste de score et ajoutez les bonus du mur.",
+        ],
+      ];
+    const arrow =
+      '<span class="arrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>';
+    const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+    function art(g) {
+      let sea = repeat(
+        4,
+        (i) =>
+          '<path fill="' +
+          ["#478d95", "#176478", "#124559", "#102c44"][i] +
+          '" d="M-50 ' +
+          (195 + i * 20) +
+          " " +
+          repeat(6, (j) => "q20 " + (j % 2 ? 25 : -25) + " 40 0t40 0 ") +
+          'v120h-480Z" transform="translate(' +
+          -i * 11 +
+          ' 0)"/>',
+      );
+      let trees = repeat(
+        3,
+        (i) =>
+          '<g fill="' +
+          ["#478976", "#20665c", "#103e41"][i] +
+          '">' +
+          repeat(
+            20,
+            (j) =>
+              '<path transform="translate(' +
+              j * 20 +
+              " " +
+              (168 + i * 42 + Math.sin(j * 0.5 + i) * 19) +
+              " ) scale(" +
+              (0.5 + ((j * 17) % 11) / 15) +
+              ')" d="M0 -48 -14 -12 -8 -15 -21 14 -14 11 -27 40 -10 36 -10 230H10V36L27 40 14 11 21 14 8 -15 14 -12Z"/>',
+          ) +
+          "</g>",
+      );
+      return (
+        '<svg class="art" viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+        [
+          `<rect width="360" height="280" fill="#ff805d"/><circle cx="185" cy="145" r="118" fill="#ffbd67"/><circle cx="185" cy="145" r="94" fill="#ffe09b"/><path d="M0 148h113L47 135 0 137M360 105h-99l61-10h38" fill="#fff1bc"/><g stroke="#252540" stroke-width="3" fill="none"><path d="M172 25v166M239 84v106M112 96v95M63 180l109-137 115 131M52 73q8-2 12 6 3-9 13-9M267 51q9 0 13 7 3-9 12-10"/></g><g fill="#252540"><path d="M171 26q31-13 57 3l-16 5 10 8q-21-9-51 1M63 171l199 4 41-15-50 47H107Z"/><path d="M132 62h80q-24 34-4 49l-91 1q24-26 15-50M128 118h86q-14 32 5 48H106q25-21 22-48M226 96h33q-8 32 20 68h-49q-18-29-4-68M108 114l-8 50H67Z"/></g><g fill="#ffdc96"><circle cx="166" cy="83" r="13"/><path d="M159 89h14v11h-14Z"/><circle cx="126" cy="186" r="4"/><circle cx="149" cy="186" r="4"/><circle cx="172" cy="186" r="4"/></g><circle cx="161" cy="84" r="3"/><circle cx="171" cy="84" r="3"/>${sea}`,
+          `<rect width="360" height="280" fill="#a2dad1"/><circle fill="#fff1b7" cx="215" cy="89" r="60"/><path fill="#71ad95" d="M0 160 86 55 175 146 275 67 360 158V280H0"/><path fill="#367578" d="M0 208 153 38 283 178 322 146 360 179V280H0"/><path fill="#fff6dc" d="M97 100 153 38 210 99 161 77 146 93 141 77Z"/>${trees}<path fill="#ff9947" d="M127 280q-49-33-45-90 12 27 52 33l40-46 60 103Z"/><path fill="#ec6336" d="M126 124l51 26 61-33-9 65-48 53-47-51Z"/><path fill="#fff4d8" d="M134 177q30-1 47 37 15-38 49-39l-2 19-47 41-46-38Z"/><path fill="#252540" d="M172 210h18l-9 11ZM146 167l15 5-6 4ZM215 167l-15 5 6 4Z"/>`,
+          `<defs><pattern id="tiles" width="160" height="160" patternUnits="userSpaceOnUse" patternTransform="rotate(-13 180 140)"><rect width="160" height="160" fill="#fff3d4"/>${repeat(4, (i) => '<g transform="translate(' + ((i % 2) * 80 + 40) + " " + (Math.floor(i / 2) * 80 + 40) + ')"><rect x="-38" y="-38" width="76" height="76" rx="4" fill="' + ["#174998", "#45bcbc", "#efaa26", "#202d75"][i] + '"/>' + repeat(4, (k) => '<g transform="rotate(' + k * 90 + ')"><path fill="#fff4d6" d="M0 0Q-29-16 0-35Q29-16 0 0M-37-37Q-12-34-37-15Z"/><path fill="' + ["#58c3ce", "#19559b", "#e97341", "#5481df"][i] + '" d="M0-5Q-14-18 0-27Q14-18 0-5M10 10Q32 8 32 32Q8 32 10 10"/></g>') + '<circle r="8" fill="#ffcd56"/></g>')}</pattern></defs><rect width="360" height="280" fill="url(#tiles)"/>`,
+        ][g] +
+        "</svg>"
+      );
+    }
+    let db = { past: [] },
+      s = {},
+      g = 0,
+      mode = 0,
+      names = [],
+      saved = true;
+    try {
+      db = JSON.parse(localStorage.pliko || "null") || db;
+    } catch {}
+    function save() {
+      try {
+        localStorage.pliko = JSON.stringify(db);
+      } catch {
+        saved = false;
+      }
+    }
+    const esc = (x) =>
+      String(x)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll('"', "&quot;");
+    const btn = (t, a, c = "action") =>
+      '<button class="' + c + '" onclick="' + a + '">' + t + "</button>";
+    const back = (a, t = "Retour") => btn("← " + t, a, "back");
+    const choice = (t, d, a) =>
+      btn(
+        "<span>" + t + "<small>" + d + "</small></span>" + arrow,
+        a,
+        "row choice box",
+      );
+    function page(html) {
+      root.innerHTML =
+        html +
+        (!saved
+          ? '<p class="warn">Sauvegarde indisponible sur ce navigateur.</p>'
+          : "");
+      window.scrollTo(0, 0);
+    }
+    function wrap(html) {
+      page('<div class="narrow">' + html + "</div>");
+    }
+    function home() {
+      page(
+        '<div class="intro"><h1>On joue à quoi<span style="color:#ff6446"> ?</span></h1><p>Choisissez un jeu pour compter les points.</p></div><div class="grid">' +
+          games
+            .map((t, i) =>
+              btn(
+                art(i) +
+                  '<div class="row caption"><span><b>' +
+                  t +
+                  "</b><small>" +
+                  ["2 à 8 joueurs", "1 à 4 joueurs", "2 à 4 joueurs"][i] +
+                  "</small></span>" +
+                  arrow +
+                  "</div>",
+                "selectGame(" + i + ")",
+                "game",
+              ),
+            )
+            .join("") +
+          "</div>" +
+          (db.live
+            ? '<div class="resume">' +
+              choice(
+                "Reprendre · " + games[db.live.g],
+                db.live.names.map(esc).join(" · "),
+                "resume()",
+              ) +
+              "</div>"
+            : ""),
+      );
+    }
+    function selectGame(i) {
+      g = i;
+      wrap(
+        back("home()", "Jeux") +
+          "<h1>" +
+          games[g] +
+          "</h1><p>Mode de comptage</p>" +
+          modes[g]
+            .map((t, j) => choice(t, desc[g][j], "setup(" + j + ")"))
+            .join(""),
+      );
+    }
+    const min = () => (g === 1 ? 1 : 2),
+      max = () => (g === 0 ? 8 : 4);
+    function setup(j) {
+      mode = j;
+      names = ["", ""];
+      players();
+    }
+    function players() {
+      wrap(
+        back("selectGame(g)", "Mode de comptage") +
+          "<small>" +
+          games[g] +
+          " · " +
+          modes[g][mode] +
+          '</small><h1>Les joueurs</h1><form onsubmit="start();return false">' +
+          names
+            .map(
+              (n, i) =>
+                '<div class="row section"><span class="avatar" style="background:' +
+                ["#ffcdaf", "#acdfd5", "#ffdf85", "#c9c4fa"][i % 4] +
+                '">' +
+                (i + 1) +
+                '</span><input aria-label="Joueur ' +
+                (i + 1) +
+                '" maxlength="18" placeholder="Joueur ' +
+                (i + 1) +
+                '" value="' +
+                esc(n) +
+                '" oninput="names[' +
+                i +
+                ']=this.value">' +
+                (names.length > min()
+                  ? '<button type="button" class="step" aria-label="Retirer" onclick="names.splice(' +
+                    i +
+                    ',1);players()">×</button>'
+                  : "") +
+                "</div>",
+            )
+            .join("") +
+          (names.length < max()
+            ? "<button class=\"action sub\" type=\"button\" onclick=\"names.push('');players();document.querySelector('form input:last-of-type');document.querySelectorAll('form input')[names.length-1].focus()\">+ Ajouter un joueur</button>"
+            : "") +
+          '<button class="action">Commencer →</button></form>',
+      );
+    }
+    function start() {
+      let ns = names.map((n, i) => n.trim() || "Joueur " + (i + 1));
+      if (new Set(ns.map((n) => n.toLowerCase())).size < ns.length)
+        return alert("Choisissez des noms différents.");
+      if (
+        db.live &&
+        !confirm(
+          "Remplacer la partie en cours ? Elle sera conservée dans l’historique.",
+        )
+      )
+        return;
+      if (db.live) db.past.unshift(db.live);
+      s = {
+        names: ns,
+        g,
+        mode,
+        rounds: [],
+        date: new Date().toLocaleDateString("fr-FR"),
+        cards: 1,
+      };
+      fresh();
+    }
+    const blank = () => s.names.map(() => Array(12).fill(0));
+    function fresh() {
+      s.data = blank();
+      s.stage = g === 0 ? "bet" : g === 1 ? "nature" : mode ? "final" : "wall";
+      s.idx = s.rounds.length;
+      s.cards = Math.min(s.idx + 1, Math.floor(70 / s.names.length));
+      s.lost = 0;
+      s.player = 0;
+      update();
+    }
+    function update() {
+      db.live = s;
+      save();
+      render();
+    }
+    function resume() {
+      s = db.live;
+      g = s.g;
+      mode = s.mode;
+      render();
+    }
+    function change(stage) {
+      s.stage = stage;
+      update();
+    }
+    const sum = (a) => a.reduce((x, y) => x + y, 0);
+    function skull([b, w, z], c, m) {
+      let d = Math.abs(b - w);
+      return (
+        (m
+          ? c * (d === 0 ? 10 : d === 1 ? 5 : 0)
+          : b === 0
+            ? c * (d ? -10 : 10)
+            : d
+              ? -10 * d
+              : 20 * b) + (d ? 0 : z)
+      );
+    }
+    function nature(a, m) {
+      let l = a[8];
+      return (
+        sum(a.slice(0, 8).map((v, i) => v * [1, 3, 7, 1, 3, 7, 5, 5][i])) +
+        (m ? 5 * l : ([0, 0, 2, 5, 8, 11, 15][l] ?? 15 + 4 * (l - 6))) +
+        a[9] +
+        a[10]
+      );
+    }
+    function azul(a) {
+      return a[0] + 2 * a[1] + 7 * a[2] + 10 * a[3];
+    }
+    function calc(r, i, total) {
+      let a = r.data[i];
+      return r.stage === "tricks"
+        ? skull(a, r.cards, mode)
+        : r.stage === "nature"
+          ? nature(a, mode)
+          : r.stage === "final"
+            ? azul(a)
+            : Math.max(-total, a[0] - [0, 1, 2, 4, 6, 8, 11, 14][a[1]]);
+    }
+    function totals(n = s.rounds.length) {
+      return s.names.map((_, i) =>
+        s.rounds.slice(0, n).reduce((t, r) => t + calc(r, i, t), 0),
+      );
+    }
+    function board() {
+      let t = totals(s.idx),
+        label =
+          g === 1
+            ? modes[g][mode]
+            : s.stage === "final"
+              ? "Décompte final"
+              : "Manche " + (s.idx + 1) + (g === 0 ? " / 10" : "");
+      return (
+        '<div class="sticky"><div class="board"><div class="row"><strong>' +
+        games[g] +
+        " · " +
+        label +
+        "</strong><small>" +
+        (g === 0
+          ? s.cards +
+            " carte" +
+            (s.cards > 1 ? "s" : "") +
+            " · " +
+            modes[g][mode]
+          : "Points") +
+        '</small></div><div class="scores">' +
+        s.names
+          .map(
+            (n, i) =>
+              '<div class="score"><span>' +
+              esc(n) +
+              '</span><b id="score' +
+              i +
+              '">' +
+              t[i] +
+              "</b></div>",
+          )
+          .join("") +
+        "</div></div></div>"
+      );
+    }
+    function field(i, k, label, limit = 999, step = 1, hint = "") {
+      let v = i < 0 ? s[k] : s.data[i][k],
+        args = i + ",'" + k + "'",
+        id = "f" + i + "_" + k;
+      return (
+        '<div class="row field"><div>' +
+        label +
+        (hint ? "<small>" + hint + "</small>" : "") +
+        '</div><div class="fields">' +
+        btn("−", "adjust('" + id + "',-" + step + ")", "step") +
+        '<input id="' +
+        id +
+        '" type="number" inputmode="numeric" min="' +
+        (k === "cards" ? 1 : 0) +
+        '" max="' +
+        limit +
+        '" aria-label="' +
+        label +
+        '" value="' +
+        v +
+        '" onfocus="this.select()" oninput="setVal(' +
+        args +
+        ',this)" onblur="this.value=this.value||this.min">' +
+        btn("+", "adjust('" + id + "'," + step + ")", "step") +
+        "</div></div>"
+      );
+    }
+    function adjust(id, d) {
+      let el = $(id);
+      el.value = +el.value + d;
+      el.oninput();
+    }
+    function setVal(i, k, el) {
+      let v = Math.min(+el.max, Math.max(+el.min, Math.round(+el.value || 0)));
+      if (el.value !== "") el.value = v;
+      if (i < 0) s[k] = v;
+      else s.data[i][k] = v;
+      if (k === "cards") {
+        s.data.forEach((a) => (a[0] = Math.min(v, a[0])));
+        save();
+        render();
+        return;
+      }
+      save();
+      refresh();
+    }
+    const signed = (v) => (v > 0 ? "+" + v : v);
+    function refresh() {
+      let t = totals(s.idx),
+        st = s.stage;
+      s.data.forEach((a, i) => {
+        let d = st === "bet" ? 0 : calc(s, i, t[i]);
+        $("score" + i).textContent = t[i] + d;
+        if ($("delta" + i))
+          $("delta" + i).textContent = st === "bet" ? "" : signed(d) + " pts";
+        if (st === "tricks") {
+          $("bonus" + i).hidden = a[0] !== a[1];
+          $("match" + i).textContent =
+            a[0] === a[1] ? "Pari réussi" : "Écart de " + Math.abs(a[0] - a[1]);
+        }
+      });
+      if (st === "tricks") {
+        let n = sum(s.data.map((a) => a[1])) + s.lost;
+        $("check").textContent = n + " / " + s.cards + " plis comptabilisés";
+        $("check").className = n === s.cards ? "tag" : "warn";
+        $("next").disabled = n !== s.cards;
+      }
+      if (st === "bet")
+        $("check").textContent =
+          "Total des paris · " + sum(s.data.map((a) => a[0]));
+    }
+    function fields(i) {
+      let a = s.data[i],
+        f = (...args) => field(i, ...args);
+      switch (s.stage) {
+        case "bet":
+          return f(0, "Pari", s.cards);
+        case "tricks":
+          return (
+            f(1, "Plis faits", s.cards, 1, "Pari : " + a[0]) +
+            '<small class="tag" id="match' +
+            i +
+            '"></small><div id="bonus' +
+            i +
+            '">' +
+            f(2, "Bonus", 999, 10, "En points") +
+            "</div>"
+          );
+        case "wall":
+          return (
+            f(0, "Points du mur") +
+            f(1, "Cases du plancher", 7, 1, "Pénalité automatique")
+          );
+        case "final":
+          return (
+            (mode ? f(0, "Score sur la piste") : "") +
+            f(1, "Lignes complètes", 5, 1, "+2 par ligne") +
+            f(2, "Colonnes complètes", 5, 1, "+7 par colonne") +
+            f(3, "Couleurs complètes", 5, 1, "+10 par couleur")
+          );
+        case "nature":
+          return [
+            "Arbres de taille 1",
+            "Arbres de taille 2",
+            "Arbres de taille 3",
+            "Montagnes de taille 1",
+            "Montagnes de taille 2",
+            "Montagnes de taille 3",
+            "Champs",
+            "Bâtiments",
+            mode ? "Îles" : "Longueur de la rivière",
+            "Points des animaux",
+            "Points des esprits",
+            "Cubes Animal posés",
+          ]
+            .map((l, k) =>
+              f(
+                k,
+                l,
+                k === 9 || k === 10 ? 999 : 30,
+                1,
+                [
+                  "1 pt",
+                  "3 pts",
+                  "7 pts",
+                  "1 pt · non isolées",
+                  "3 pts · non isolées",
+                  "7 pts · non isolées",
+                  "5 pts · au moins 2 jetons",
+                  "5 pts · 3 couleurs voisines",
+                  mode ? "5 pts par île" : "La plus longue uniquement",
+                  "",
+                  "Facultatif",
+                  "Pour les égalités",
+                ][k],
+              ),
+            )
+            .join("");
+      }
+    }
+    function render() {
+      let st = s.stage,
+        edit = s.idx < s.rounds.length;
+      let title = {
+        bet: "Les paris",
+        tricks: "Les plis réalisés",
+        wall: "Décoration du mur",
+        final: "Score et bonus",
+        nature: "Les paysages et les animaux",
+      }[st];
+      let html =
+        back(
+          st === "tricks" ? "change('bet')" : edit ? "cancelEdit()" : "home()",
+          st === "tricks"
+            ? "Modifier les paris"
+            : edit
+              ? "Annuler la correction"
+              : "Accueil",
+        ) +
+        board() +
+        '<h2 class="section">' +
+        title +
+        "</h2>";
+      if (st === "bet")
+        html +=
+          "<details><summary>Distribution et barème</summary>" +
+          field(-1, "cards", "Cartes par joueur", 10) +
+          "<p>" +
+          desc[g][mode] +
+          "</p><p>Adaptez la distribution au nombre de cartes disponibles.</p></details>";
+      if (st === "tricks")
+        html += "<p>Ajoutez les points bonus pour chaque pari exact.</p>";
+      if (st === "nature")
+        html +=
+          "<p>Indiquez les quantités de paysages, puis les points des cartes.</p>";
+      html += s.names
+        .map((n, i) =>
+          st === "nature" && s.player !== i
+            ? ""
+            : '<div class="box"><div class="row"><h2 class="name">' +
+              esc(n) +
+              '</h2><b class="tag" id="delta' +
+              i +
+              '"></b></div>' +
+              fields(i) +
+              "</div>",
+        )
+        .join("");
+      if (st === "tricks")
+        html += field(
+          -1,
+          "lost",
+          "Plis sans gagnant",
+          s.cards,
+          1,
+          s.names.length === 2
+            ? "Automate ou pli annulé"
+            : "Kraken ou pli annulé",
+        );
+      if (st === "nature" && s.player)
+        html += btn("← Joueur précédent", "s.player--;update()", "mini");
+      html +=
+        '<p id="check"></p><button id="next" class="action" onclick="advance()">' +
+        (st === "bet"
+          ? "Saisir les plis →"
+          : st === "nature" && s.player < s.names.length - 1
+            ? "Suivant · " + esc(s.names[s.player + 1])
+            : edit
+              ? "Enregistrer la correction"
+              : st === "final" ||
+                  st === "nature" ||
+                  (st === "tricks" && s.idx === 9)
+                ? "Voir le classement"
+                : "Valider la manche →") +
+        "</button>";
+      if (st === "wall" && !edit)
+        html += btn(
+          "Dernière manche · Ajouter les bonus",
+          "advance(true)",
+          "action sub",
+        );
+      if (!edit) html += logbook(true);
+      wrap(html);
+      refresh();
+    }
+    function advance(last = false) {
+      if (s.stage === "bet") return change("tricks");
+      if (s.stage === "nature" && s.player < s.names.length - 1) {
+        s.player++;
+        return update();
+      }
+      let editing = s.idx < s.rounds.length;
+      let { stage, data, cards, lost } = s;
+      s.rounds[s.idx] = { stage, data, cards, lost };
+      if (editing) return cancelEdit();
+      if (stage === "wall" && last) {
+        s.idx++;
+        s.data = blank();
+        return change("final");
+      }
+      if (stage === "wall" || (stage === "tricks" && s.idx < 9)) return fresh();
+      s.done = true;
+      db.live = null;
+      db.past.unshift(s);
+      save();
+      results(0);
+    }
+    function logbook(canEdit) {
+      if (!s.rounds.length) return "";
+      let prev = s.names.map(() => 0);
+      return (
+        '<details open><summary>Détail des scores</summary><div class="scroll"><table><tr><th>Tour</th>' +
+        s.names.map((n) => "<th>" + esc(n) + "</th>").join("") +
+        "</tr>" +
+        s.rounds
+          .map(
+            (r, j) =>
+              "<tr><td>" +
+              (canEdit
+                ? btn("✎ " + (j + 1), "editRound(" + j + ")", "mini")
+                : j + 1) +
+              "</td>" +
+              r.data
+                .map((a, i) => {
+                  let d = calc(r, i, prev[i]);
+                  prev[i] += d;
+                  return (
+                    "<td>" +
+                    signed(d) +
+                    (r.stage === "tricks"
+                      ? "<small>" +
+                        a[0] +
+                        " → " +
+                        a[1] +
+                        (a[0] === a[1] && a[2] ? " (+" + a[2] + ")" : "") +
+                        "</small>"
+                      : "") +
+                    "</td>"
+                  );
+                })
+                .join("") +
+              "</tr>",
+          )
+          .join("") +
+        "</table></div>" +
+        (g === 0 ? "<small>Pari → plis faits (bonus)</small>" : "") +
+        "</details>"
+      );
+    }
+    function editRound(j) {
+      if (s.done) {
+        if (db.live)
+          return alert(
+            "Terminez la partie en cours avant de corriger cette partie.",
+          );
+        db.past.splice(db.past.indexOf(s), 1);
+      }
+      let { idx, data, cards, stage, lost, player } = s;
+      s.draft = { idx, data, cards, stage, lost, player };
+      Object.assign(s, JSON.parse(JSON.stringify(s.rounds[j])), {
+        idx: j,
+        player: 0,
+      });
+      update();
+    }
+    function cancelEdit() {
+      Object.assign(s, s.draft);
+      delete s.draft;
+      if (s.done) {
+        db.live = null;
+        db.past.unshift(s);
+        save();
+        results(0);
+      } else update();
+    }
+    function historyPage() {
+      wrap(
+        back("home()", "Accueil") +
+          "<h1>Historique</h1>" +
+          (db.live
+            ? choice(
+                "En cours · " + games[db.live.g],
+                db.live.names.map(esc).join(", "),
+                "resume()",
+              )
+            : "") +
+          (db.past.length
+            ? db.past
+                .map((r, i) =>
+                  choice(
+                    games[r.g] +
+                      " · " +
+                      r.date +
+                      (r.done ? "" : " · Interrompue"),
+                    r.names.map(esc).join(", "),
+                    "results(" + i + ")",
+                  ),
+                )
+                .join("")
+            : "<p>Aucune partie terminée.</p>") +
+          "<p>Les parties sont enregistrées sur ce navigateur.</p>",
+      );
+    }
+    function results(j) {
+      s = db.past[j];
+      g = s.g;
+      mode = s.mode;
+      let t = totals(),
+        rank = s.names
+          .map((n, i) => ({
+            n: esc(n),
+            v: t[i],
+            tie: g && s.done ? s.rounds.at(-1).data[i][g === 1 ? 11 : 1] : 0,
+          }))
+          .sort((a, b) => b.v - a.v || b.tie - a.tie);
+      let same = (a, b) => a.v === b.v && a.tie === b.tie;
+      let winners = rank
+        .filter((a) => same(a, rank[0]))
+        .map((a) => a.n)
+        .join(" & ");
+      wrap(
+        back("historyPage()", "Historique") +
+          "<small>" +
+          games[g] +
+          " · " +
+          modes[g][mode] +
+          "</small><h1>Classement</h1>" +
+          (s.done
+            ? '<div class="box end center"><b>' +
+              (rank.length === 1 ? "Score final" : "Victoire") +
+              '</b><h2 class="name">' +
+              winners +
+              " · " +
+              rank[0].v +
+              " pts</h2></div>"
+            : "") +
+          rank
+            .map(
+              (a) =>
+                '<div class="row box"><strong class="name">' +
+                (rank.findIndex((b) => same(a, b)) + 1) +
+                ". " +
+                a.n +
+                "</strong><b>" +
+                a.v +
+                " pts</b></div>",
+            )
+            .join("") +
+          (g && s.done
+            ? "<small>Départage par " +
+              (g === 1
+                ? "nombre de cubes Animal posés"
+                : "nombre de lignes complètes") +
+              ".</small>"
+            : "") +
+          logbook(s.done) +
+          btn("Rejouer", "names=[...s.names];players()") +
+          btn("Changer de jeu", "home()", "action sub"),
+      );
+    }
+    home();
+  </script>
+</html>
