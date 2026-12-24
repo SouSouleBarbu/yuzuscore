@@ -15,6 +15,7 @@ if($LASTEXITCODE){throw 'Java'}
 if($LASTEXITCODE){throw 'DEX'}
 & jar uf "$out/app.apk" -C $out classes.dex
 if($LASTEXITCODE){throw 'APK'}
-& "$tools/zipalign.exe" -f -P 16 4 "$out/app.apk" "$out/Pliko-unsigned.apk"
+& "$tools/zipalign.exe" -f -P 16 4 "$out/app.apk" "$out/YuzuScore-unsigned.apk"
 if($LASTEXITCODE){throw 'Alignement'}
-& "$tools/aapt.exe" dump badging "$out/Pliko-unsigned.apk" | Select-Object -First 8
+& "$tools/aapt.exe" dump badging "$out/YuzuScore-unsigned.apk" | Select-Object -First 8
+

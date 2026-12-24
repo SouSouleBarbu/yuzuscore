@@ -1,4 +1,4 @@
-package com.sousoulebarbu.pliko;
+package com.sousoulebarbu.yuzuscore;
 
 import android.app.Activity;
 import android.os.Bundle;
@@ -50,3 +50,4 @@ public class MainActivity extends Activity {
             value -> { if (!"true".equals(value)) finish(); });
     }
 }
+

@@ -1,8 +1,8 @@
-# Pliko
+# Yuzu Score
 
 ## Android
 
-Pliko 1.0.0 · `com.sousoulebarbu.pliko` · Android 8 ou plus récent. La version Android intègre la page en local et ne demande aucune permission réseau.
+Yuzu Score 1.0.0 · `com.sousoulebarbu.yuzuscore` · Android 8 ou plus récent. La version Android intègre la page en local et ne demande aucune permission réseau.
 
 Avec le JDK 17, Android SDK 35, les build-tools 35.0.0 et ANDROID_HOME configuré, lancez `./android/build.ps1` dans PowerShell pour produire un APK non signé. Les clés de signature restent hors du dépôt.
 
@@ -24,3 +24,4 @@ Saisissez les quantités de paysages admissibles, puis les points des cartes. Le
 Comptez les points du mur avant pénalités et les cases occupées du plancher, ou partez directement du score de la piste après pénalités. Comptez ensuite les lignes, colonnes et couleurs complètes. [Règles](https://media.play-in.com/pdf/rules_games/azul_regles_fr.pdf)
 
 Application indépendante en HTML, CSS et JavaScript, sans dépendance ni serveur de données.
+
