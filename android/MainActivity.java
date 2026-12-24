@@ -1,6 +1,11 @@
 package com.sousoulebarbu.yuzuscore;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.*;
 import android.view.WindowInsets;
@@ -11,6 +16,67 @@ import java.io.IOException;
 public class MainActivity extends Activity {
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private WebView web;
+    private ValueCallback<Uri[]> photo;
+    private PermissionRequest camera;
+    private static final int PICK = 21, CAMERA = 22;
+    private static final String ORIGIN = "https://appassets.androidplatform.net";
+
+    private final class LocalChrome extends WebChromeClient {
+        @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                    FileChooserParams params) {
+            if (!PAGE.equals(view.getUrl()) || photo != null) return false;
+            photo = callback;
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+            try { startActivityForResult(picker, PICK); }
+            catch (ActivityNotFoundException ex) { photo=null; callback.onReceiveValue(null); }
+            return true;
+        }
+        @Override public void onPermissionRequest(PermissionRequest request) {
+            String origin=request.getOrigin().toString();
+            if (!PAGE.equals(web.getUrl()) || !(ORIGIN.equals(origin) || (ORIGIN+"/").equals(origin))
+                    || camera!=null || request.getResources().length!=1 ||
+                    !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0])) {
+                request.deny();
+                return;
+            }
+            if (checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) {
+                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            } else {
+                camera=request;
+                requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);
+            }
+        }
+        @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+            if (camera==request) camera=null;
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if (code!=CAMERA || camera==null) return;
+        PermissionRequest pending=camera;
+        camera=null;
+        if (PAGE.equals(web.getUrl()) && grants.length==1 && grants[0]==PackageManager.PERMISSION_GRANTED)
+            pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else pending.deny();
+    }
+
+    @Override protected void onActivityResult(int code,int result,Intent data) {
+        super.onActivityResult(code,result,data);
+        if (code!=PICK || photo==null) return;
+        ValueCallback<Uri[]> pending=photo;
+        photo=null;
+        Uri uri=result==RESULT_OK && data!=null ? data.getData() : null;
+        boolean valid=false;
+        if (uri!=null && "content".equals(uri.getScheme()) && PAGE.equals(web.getUrl())) {
+            try {
+                String type=getContentResolver().getType(uri);
+                valid=type!=null && type.startsWith("image/");
+            } catch (RuntimeException ignored) { }
+        }
+        pending.onReceiveValue(valid ? new Uri[]{uri} : null);
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -20,7 +86,7 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new LocalChrome());
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 return true;
@@ -59,7 +125,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        web.evaluateJavascript("(function(){const b=document.querySelector('.back');if(b)b.click();return !!b})()",
+        web.evaluateJavascript("(function(){const d=document.querySelector('dialog[open]');if(d){d.close();return true}const b=document.querySelector('.back');if(b)b.click();return !!b})()",
             value -> { if (!"true".equals(value)) finish(); });
     }
 }
