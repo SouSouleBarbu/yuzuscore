@@ -1,6 +1,10 @@
 # Pliko
 
-[Ouvrir le compteur](https://sousoulebarbu.github.io/pliko/)
+## Android
+
+Pliko 1.0.0 · `com.sousoulebarbu.pliko` · Android 8 ou plus récent. La version Android intègre la page en local et ne demande aucune permission réseau.
+
+Avec le JDK 17, Android SDK 35, les build-tools 35.0.0 et ANDROID_HOME configuré, lancez `./android/build.ps1` dans PowerShell pour produire un APK non signé. Les clés de signature restent hors du dépôt.
 
 Choisissez le jeu, le mode de comptage et les joueurs. Les parties sont enregistrées dans le navigateur, sur cet appareil. Pour jouer hors connexion, téléchargez index.html et ouvrez-le dans un navigateur. La copie locale et le site ont des historiques distincts.
 
