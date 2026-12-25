@@ -1,5 +1,22 @@
 # Harmonies · essais de reconnaissance photo
 
+## Version 1.5.0 · cadrage automatique
+
+Les photos sont traitées sur l’appareil. La recherche combine la couleur et la forme des jetons, la grille hexagonale, la perspective et le contour du plateau. Les deux mares imprimées de la face A offrent un repère supplémentaire si le plateau est presque vide. Quand l’analyse manque de repères fiables, l’application propose un placement manuel.
+
+Dans Chrome, au format téléphone, les 15 photos déjà utilisées pour le développement ont toutes conduit à un cadrage automatique. L’écart moyen entre les 60 repères détectés et ceux placés à la main vaut 12 % de la distance entre deux cases voisines. Le plus grand écart vaut 35 %. L’application a invité à vérifier le cadrage de cinq photos.
+
+| Même série de 15 photos | Coins automatiques | Coins manuels de référence |
+|---|---:|---:|
+| Terrain correct | 324/352 | 325/352 |
+| Arbre ou montagne avec terrain et hauteur corrects | 92/108 | 97/108 |
+
+Les coins automatiques peuvent donc modifier le score. Les 15 photos ont servi au réglage du cadrage. Sur quatre autres clichés de [Ghrenassia](https://www.ghrenassia.com/avis-et-test-du-jeu-de-societe-harmonies-libellud/), trois plateaux ont été cadrés et un a nécessité un placement manuel. Le plateau visé était tout au fond d’une table où se trouvaient plusieurs plateaux. Ces quatre images incluent deux vues de dessus et des positions déjà photographiées sous d’autres angles. Le test supplémentaire porte uniquement sur le cadrage.
+
+Le parcours depuis la caméra a été vérifié avec un flux vidéo simulé. Le temps de capture et la qualité sur téléphone physique restent à vérifier.
+
+## Version 1.4.0 · lecture avec repères manuels
+
 La version 1.4.0 lit correctement le terrain **et** le nombre d’étages de **46 arbres et montagnes sur 53** sur les huit photos gardées pour la validation. La version 1.3.0 en lisait 37 sur ces mêmes photos.
 
 ## Comment les résultats ont été obtenus

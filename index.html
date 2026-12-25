@@ -627,6 +627,65 @@
     .chip:hover {
       background: #dcf4ff;
     }
+    .turn-order {
+      margin: -4px 0 14px;
+    }
+    .opening {
+      display: flex;
+      align-items: center;
+      margin: 10px 0;
+      gap: 12px;
+      color: var(--blue);
+      background: #dff3fa;
+      border-radius: 15px;
+      padding: 8px 12px;
+    }
+    .opening > * {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .opening small {
+      color: var(--blue);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .opening .deal {
+      border-left: 1px solid #afcfde;
+      padding-left: 12px;
+    }
+    .opening label {
+      position: relative;
+      padding-right: 20px;
+      min-height: 44px;
+    }
+    .opening label::after {
+      content: "▾";
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .opening label:focus-within {
+      outline: 3px solid #498cc7;
+      border-radius: 6px;
+    }
+    .opening select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .opening b {
+      font-size: 17px;
+    }
+    form .opening {
+      margin-top: 16px;
+    }
     .sticky {
       top: env(safe-area-inset-top, 0px);
       padding: 6px 0;
@@ -1290,6 +1349,51 @@
     #tiebreak strong {
       flex: 1;
     }
+
+    .finding,
+    .detected {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      color: #165673;
+      font-weight: 700;
+    }
+    .finding:before {
+      content: "";
+      border: 3px solid #cee4ec;
+      border-top-color: #166380;
+      border-radius: 100%;
+      width: 17px;
+      height: 17px;
+      animation: pin-spin 0.9s linear infinite;
+    }
+    @keyframes pin-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .finding:before {
+        animation: none;
+      }
+    }
+    .detected {
+      justify-content: space-between;
+      margin-bottom: 4px;
+      line-height: 1.15;
+    }
+    .detected button {
+      font-size: 13px;
+      border: 0;
+      background: #dff3fa;
+      color: #164966;
+      padding: 7px 10px;
+      border-radius: 12px;
+      min-height: 40px;
+    }
+    .detected.warn {
+      color: #934905;
+    }
   </style>
   <header>
     <button class="logo" onclick="home()">
@@ -1334,6 +1438,12 @@
     const lexicon =
       `Joueurs récents|Recent players|Jugadores recientes|Letzte Spieler|Giocatori recenti|Jogadores recentes|Recente spelers|Ostatni gracze
 Noms des joueurs|Player names|Nombres de jugadores|Spielernamen|Nomi dei giocatori|Nomes dos jogadores|Spelersnamen|Imiona graczy
+Premier joueur|Starting player|Jugador inicial|Startspieler|Primo giocatore|Primeiro jogador|Startspeler|Pierwszy gracz
+Tirage au sort|Random draw|Sorteo|Zufällig|Sorteggio|Sorteio|Loting|Losowanie
+Entame du premier pli|Leads the first trick|Sale en la primera baza|Erstes Ausspiel|Apre la prima presa|Abre a primeira vaza|Komt als eerste uit|Zaczyna pierwszą lewę
+Donneur|Dealer|Reparte|Kartengeber|Mazziere|Distribui as cartas|Deler|Rozdający
+Choisir|Choose|Elegir|Auswählen|Scegli|Escolher|Kiezen|Wybierz
+Inscrivez les joueurs dans le sens horaire. À chaque manche, le suivant joue en premier.|List players clockwise. The next player leads each round.|Anota a los jugadores en sentido horario. En cada ronda empieza el siguiente.|Tragt alle im Uhrzeigersinn ein. Jede Runde beginnt die nächste Person.|Inserisci i giocatori in senso orario. A ogni turno inizia il giocatore successivo.|Registe os jogadores no sentido horário. A cada rodada começa o jogador seguinte.|Vul de spelers met de klok mee in. Elke ronde begint de volgende speler.|Wpisz graczy zgodnie z ruchem wskazówek zegara. Każdą rundę zaczyna kolejna osoba.
 Débutant|Beginner|Principiante|Einsteiger|Principiante|Iniciante|Beginner|Początkujący
 Avancé|Advanced|Avanzado|Fortgeschritten|Avanzato|Avançado|Gevorderd|Zaawansowany
 Face du plateau|Board side|Lado del tablero|Spielplanseite|Lato del tabellone|Lado do tabuleiro|Bordzijde|Strona planszy
@@ -1733,9 +1843,11 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
     }
     const min = () => (g === 1 ? 1 : 2),
       max = () => (g === 0 ? 8 : 4);
+    let starterPick = -1;
     function setup(j) {
       mode = j;
       names = ["", ""];
+      starterPick = -1;
       players();
     }
     const colors = [
@@ -1765,6 +1877,27 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       players();
       $("player" + (names.length - 1)).focus();
     }
+    function removePlayer(i) {
+      names.splice(i, 1);
+      if (starterPick === i) starterPick = -1;
+      else if (starterPick > i) starterPick--;
+      players();
+    }
+    const displayName = (n, i) => n.trim() || tr("Joueur ") + (i + 1);
+    function starterSetup() {
+      const el = $("starterPick");
+      if (!el) return;
+      el.replaceChildren(
+        new Option(tr("Tirage au sort"), "-1"),
+        ...names.map((n, i) => new Option(displayName(n, i), i)),
+      );
+      el.value = starterPick;
+      $("starterName").textContent = el.selectedOptions[0].text;
+      el.onchange = () => {
+        starterPick = +el.value;
+        $("starterName").textContent = el.selectedOptions[0].text;
+      };
+    }
     function enterName(event, i) {
       if (event.key !== "Enter" || event.isComposing) return;
       event.preventDefault();
@@ -1775,6 +1908,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       names[i] = input.value;
       input.previousElementSibling.textContent =
         Array.from(input.value.trim())[0]?.toLocaleUpperCase(lang) || i + 1;
+      starterSetup();
       showRecent();
     }
     const cleanName = (n) => n.trim().normalize("NFC").toLocaleLowerCase(lang);
@@ -1832,7 +1966,11 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           names.length +
           " / " +
           max() +
-          '</b></div><form autocomplete="off" aria-label="Noms des joueurs" onsubmit="event.preventDefault();start()">' +
+          "</b></div>" +
+          (g === 0
+            ? '<small class="turn-order">Inscrivez les joueurs dans le sens horaire. À chaque manche, le suivant joue en premier.</small>'
+            : "") +
+          '<form autocomplete="off" aria-label="Noms des joueurs" onsubmit="event.preventDefault();start()">' +
           names
             .map(
               (n, i) =>
@@ -1856,9 +1994,9 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
                 (names.length > min()
                   ? '<button type="button" class="step" aria-label="Retirer ' +
                     (i + 1) +
-                    '" onclick="names.splice(' +
+                    '" onclick="removePlayer(' +
                     i +
-                    ',1);players()">×</button>'
+                    ')">×</button>'
                   : "") +
                 "</div>",
             )
@@ -1866,12 +2004,17 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           (names.length < max()
             ? '<button class="action sub add" type="button" onclick="addPlayer()">+ Ajouter un joueur</button>'
             : "") +
-          '<div id="recent"></div><button class="action">Commencer →</button></form>',
+          '<div id="recent"></div>' +
+          (names.length > 1
+            ? '<div class="opening"><label><small>Premier joueur</small><b aria-hidden="true" id="starterName"></b><select aria-label="Premier joueur" id="starterPick"></select></label></div>'
+            : "") +
+          '<button class="action">Commencer →</button></form>',
       );
+      starterSetup();
       showRecent();
     }
     function start() {
-      let ns = names.map((n, i) => n.trim() || tr("Joueur ") + (i + 1));
+      let ns = names.map(displayName);
       const duplicate = ns
         .map(cleanName)
         .findIndex((n, i, arr) => arr.indexOf(n) < i);
@@ -1897,6 +2040,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       }
       s = {
         names: ns,
+        starter:
+          starterPick < 0 ? Math.floor(Math.random() * ns.length) : starterPick,
         g,
         mode,
         level: g === 1 ? level : 0,
@@ -1911,6 +2056,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       s.data = blank();
       s.stage = g === 0 ? "bet" : g === 1 ? "nature" : mode ? "final" : "wall";
       s.idx = s.rounds.length;
+      if (g === 0 && s.idx && Number.isInteger(s.starter))
+        s.starter = (s.starter + 1) % s.names.length;
       s.cards = Math.min(s.idx + 1, Math.floor(70 / s.names.length));
       s.lost = 0;
       s.player = 0;
@@ -2013,6 +2160,54 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           .join("") +
         "</div></div></div>"
       );
+    }
+    function opening(edit) {
+      const n = s.names.length;
+      if (n < 2 || (g === 2 && s.idx > 0)) return "";
+      const lead = edit ? s.rounds[s.idx].starter : s.starter;
+      const known = Number.isInteger(lead) && lead >= 0 && lead < n;
+      if (edit && !known) return "";
+      const title = g === 0 ? "Entame du premier pli" : "Premier joueur";
+      const current =
+        "<small>" +
+        title +
+        "</small><b>" +
+        (known ? esc(s.names[lead]) : "Choisir") +
+        "</b>";
+      const menu = edit
+        ? "<div>" + current + "</div>"
+        : "<label>" +
+          current +
+          '<select id="lead" aria-label="' +
+          title +
+          '" onchange="changeLead(+this.value)">' +
+          (known ? "" : "<option disabled selected>Choisir</option>") +
+          s.names
+            .map(
+              (name, i) =>
+                '<option value="' +
+                i +
+                '"' +
+                (lead === i ? " selected" : "") +
+                ">" +
+                esc(name) +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>";
+      const dealer =
+        g === 0 && known
+          ? '<div class="deal"><small>Donneur</small><b>' +
+            esc(s.names[(lead + n - 1) % n]) +
+            "</b></div>"
+          : "";
+      return '<div class="opening">' + menu + dealer + "</div>";
+    }
+    function changeLead(i) {
+      s.starter = i;
+      save();
+      root.querySelector(".opening").outerHTML = translateHTML(opening(false));
+      $("lead").focus({ preventScroll: true });
     }
     function field(i, k, label, limit = 999, step = 1, hint = "") {
       let v = i < 0 ? s[k] : s.data[i][k],
@@ -2245,6 +2440,23 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
     }
     // The front rim at board level is the reference. Fit the top ellipse,
     // the visible side of the upper disc and the layers below it together.
+    // Olive paint is yellow-green in tungsten light. Highlights wash out
+    // the yellow of the fields. Keep tan wood separate from saturated red.
+    function surface(r, g, b) {
+      const mx = Math.max(r, g, b);
+      if (mx < 25) return -1;
+      if (b >= r && b > g && b - r >= 25 && b - r < 0.28 * b && b < 233)
+        return 2;
+      if (Math.min(r, g, b) > 229) return 0;
+      if (r > b && g > b) {
+        const f = (g - b) / (r - b);
+        if (f >= 0.785 && g - b > mx * 0.255 && (r < 209 || g > r)) return 1;
+        if (f >= 0.46 && f < 0.83 && r > 198 && r - b > r * 0.29) return 3;
+        if (f < 0.6 && f > 0.065 && r < 192 && r - b > r * 0.4) return 6;
+      }
+      return terrainColor(r, g, b);
+    }
+
     function depthLandscape(source, corners, side, manualStep = 0) {
       const { width, height, data } = source,
         project = projector(corners);
@@ -2256,22 +2468,6 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         Math.cos((j * Math.PI) / 16),
         Math.sin((j * Math.PI) / 16),
       ]);
-      // Olive paint is yellow-green in tungsten light. Highlights wash out
-      // the yellow of the fields. Keep tan wood separate from saturated red.
-      function surface(r, g, b) {
-        const mx = Math.max(r, g, b);
-        if (mx < 25) return -1;
-        if (b >= r && b > g && b - r >= 25 && b - r < 0.28 * b && b < 233)
-          return 2;
-        if (Math.min(r, g, b) > 229) return 0;
-        if (r > b && g > b) {
-          const f = (g - b) / (r - b);
-          if (f >= 0.785 && g - b > mx * 0.255 && (r < 209 || g > r)) return 1;
-          if (f >= 0.46 && f < 0.83 && r > 198 && r - b > r * 0.29) return 3;
-          if (f < 0.6 && f > 0.065 && r < 192 && r - b > r * 0.4) return 6;
-        }
-        return terrainColor(r, g, b);
-      }
       const colors = new Int8Array(width * height);
       function pixel(x, y) {
         x = Math.round(x);
@@ -2553,9 +2749,1059 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       cells.flat = ratio > 0.965;
       return cells;
     }
-    function tiltedPrompt() {
+    function autoBoard(source, side, tilt = true, retry = false) {
+      // Search a reduced image for circular faces, then vote for a whole grid.
+      // Retain full-resolution pixels for the final stack measurements.
+      const { width: W, height: H, data } = source;
+      const scale = Math.min(
+          retry ? 0.88 : 1,
+          (retry ? 360 : 430) / Math.max(W, H),
+        ),
+        w = Math.floor(W * scale),
+        h = Math.floor(H * scale),
+        n = w * h;
+      const pix = new Uint8Array(3 * n),
+        color = new Int8Array(n);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x,
+            j = 4 * (Math.floor(y / scale) * W + Math.floor(x / scale));
+          const r = (pix[i] = data[j]),
+            g = (pix[i + n] = data[j + 1]),
+            b = (pix[i + 2 * n] = data[j + 2]);
+          color[i] = surface(r, g, b);
+        }
+      const clamp = (v, l, r) => Math.max(l, Math.min(r, v)),
+        abs = Math.abs;
+      const atoms = [],
+        offsets = [];
+      for (let a = 0; a < 16; a++) {
+        const t = (a * Math.PI) / 8;
+        offsets.push([Math.cos(t), Math.sin(t)]);
+      }
+      const minP = Math.max(13, Math.min(w, h) * 0.055),
+        maxP = Math.min(w / 3.2, h / 1.94);
+      // Measure the edge of a possible token as well as the consistency of its face.
+      for (let p = maxP; p >= minP; p /= 1.16) {
+        const stride = Math.max(1.6, p * 0.125),
+          rx = 0.443 * p;
+        for (const ratio of tilt ? [0.54, 0.71, 0.86, 1] : [0.86, 1]) {
+          const ry = rx * ratio,
+            inner = [],
+            outer = [];
+          for (const [a, b] of offsets) {
+            inner.push(Math.round(a * rx * 0.8) + w * Math.round(b * ry * 0.8));
+            outer.push(
+              Math.round(a * rx * 1.12) + w * Math.round(b * ry * 1.12),
+            );
+          }
+          const freq = new Uint8Array(8);
+          for (let fy = ry * 1.14 + 1; fy < h - ry * 1.14 - 1; fy += stride)
+            for (let fx = rx * 1.14 + 1; fx < w - rx * 1.14 - 1; fx += stride) {
+              const x = Math.round(fx),
+                y = Math.round(fy),
+                i = y * w + x;
+              freq.fill(0);
+              let count = 0,
+                k = -1;
+              for (let j = 0; j < 16; j++) {
+                const c = color[i + inner[j]];
+                if (c >= 0 && ++freq[c] > count) {
+                  count = freq[c];
+                  k = c;
+                }
+              }
+              if (count < 9 || (!k && count < 13)) continue;
+              let edge = 0,
+                front = 0,
+                changes = 0;
+              for (let j = 0; j < 16; j++) {
+                const a = i + inner[j],
+                  b = i + outer[j];
+                if (color[a] !== k) continue;
+                const rd = pix[a] - pix[b],
+                  gd = pix[a + n] - pix[b + n],
+                  bd = pix[a + 2 * n] - pix[b + 2 * n];
+                edge += Math.min(
+                  1,
+                  (abs(rd) + abs(gd) + abs(bd)) / (k ? 175 : 110),
+                );
+                if (color[b] !== k) changes++;
+                if (j >= 1 && j <= 7)
+                  front += clamp((rd + gd + bd) / 170, -0.45, 1);
+              }
+              let score =
+                (edge * 0.64 + changes * 0.3 + (k ? front * 0.31 : 0)) / 16;
+              if (score < (k ? 0.435 : 0.39)) continue;
+              if (k === 6 || k === 2) score *= 0.82;
+              atoms.push({ x, y, p, ratio, k, score });
+            }
+        }
+      }
+      atoms.sort((a, b) => b.score - a.score);
+      const peaks = [];
+      for (const a of atoms) {
+        if (
+          peaks.some(
+            (b) =>
+              abs(a.x - b.x) < (a.p + b.p) * 0.26 &&
+              abs(a.y - b.y) < (a.p * a.ratio + b.p * b.ratio) * 0.29,
+          )
+        )
+          continue;
+        peaks.push(a);
+        if (peaks.length >= 120) break;
+      }
+      const sx = side ? 5.196 : 3.58,
+        sy = side ? 3 : 4,
+        grid = landscapeGrid(side).map((c) => [
+          (c.u - 0.5) * sx,
+          (c.v - 0.5) * sy,
+        ]);
+      const corners = [
+        [-sx / 2, -sy / 2],
+        [sx / 2, -sy / 2],
+        [sx / 2, sy / 2],
+        [-sx / 2, sy / 2],
+      ];
+      // Each observation votes for the location where the disc meets the board.
+      // A perspective lattice must explain the votes across the entire board.
+      const guesses = [];
+      function transform(m, g) {
+        const X = g[0] * m.cos - g[1] * m.sin,
+          Y = g[0] * m.sin + g[1] * m.cos;
+        const gap = m.p / (1 - m.f * Y);
+        return { x: m.x + gap * (X + m.skew * Y), y: m.y + gap * m.t * Y };
+      }
+      for (let p = maxP; p > minP * 0.95; p /= 1.1) {
+        const valid = peaks.filter((q) => q.p > 0.62 * p && q.p < p * 1.48);
+        if (valid.length < 6) continue;
+        const unit = 10 / p,
+          ww = Math.ceil(w * unit) + 110,
+          hh = Math.ceil(h * unit) + 110;
+        const field = new Float32Array(ww * hh);
+        for (const t of tilt ? [0.52, 0.64, 0.76, 0.88, 1] : [0.86, 1]) {
+          field.fill(0);
+          const step = tilt
+            ? clamp(0.36 * Math.sqrt(1 - t * t), 0.105, 0.32)
+            : 0;
+          for (const q of valid) {
+            const quality =
+              q.score *
+              q.score *
+              Math.exp(-4.2 * (q.p / p - 1) ** 2 - 1.6 * (q.ratio - t) ** 2);
+            const x = 55 + q.x * unit,
+              y = 55 + q.y * unit + 10 * (tilt ? 0.44 * t : 0);
+            const stack = q.k === 1 || q.k === 2;
+            const rise = q.k === 4 ? 2 : q.k ? 1 : 0;
+            for (
+              let level = rise;
+              level <= (stack && tilt ? 3 : rise);
+              level++
+            ) {
+              const Y = y + 10 * step * level;
+              const score = quality * (stack ? 0.77 : 1);
+              for (let v = Math.round(Y) - 6; v <= Y + 6; v++) {
+                for (let u = Math.round(x) - 6; u <= x + 6; u++) {
+                  const d = (u - x) ** 2 + (v - Y) ** 2;
+                  if (d > 36) continue;
+                  const j = v * ww + u;
+                  field[j] = Math.max(field[j], score * (1 - d / 36) ** 2);
+                }
+              }
+            }
+          }
+          const centres = [],
+            area = new Float32Array(ww * hh);
+          for (const q of valid) {
+            const x = 55 + q.x * unit,
+              y = 55 + q.y * unit + 5.3;
+            for (let v = Math.round(y - 30 * t); v <= y + 30 * t; v++) {
+              const r = Math.sqrt(900 - ((y - v) / t) ** 2);
+              if (!Number.isFinite(r)) continue;
+              area[v * ww + Math.round(x - r)] += q.score * q.score;
+              area[v * ww + Math.round(x + r) + 1] -= q.score * q.score;
+            }
+          }
+          let high = 0;
+          for (let v = 55 + Math.round(9 * t); v < hh - 55 - 8 * t; v += 2) {
+            for (let u = 1; u < ww; u++) {
+              const j = v * ww + u;
+              area[j] += area[j - 1];
+              if (u > 63 && u < ww - 64) high = Math.max(high, area[j]);
+            }
+          }
+          if (high < 2.6) continue;
+          for (let v = 55 + Math.round(9 * t); v < hh - 55 - 8 * t; v += 2)
+            for (let u = 64; u < ww - 64; u += 2) {
+              const j = u + v * ww;
+              if (area[j] < Math.max(high * 0.78, 2.4)) continue;
+              centres.push(j);
+            }
+          if (!centres.length) continue;
+          const f = tilt ? 0.117 * (1.16 - t) : 0.008;
+          for (let ai = -90; ai < 90; ai += 6) {
+            const a = (ai * Math.PI) / 180,
+              cos = Math.cos(a),
+              sin = Math.sin(a);
+            const m = { x: 0, y: 0, p, t, cos, sin, a, f, skew: 0 };
+            const idx = grid.map((g) => {
+              const r = transform(m, g);
+              return Math.round(r.x * unit) + Math.round(r.y * unit) * ww;
+            });
+            let best = 0,
+              where;
+            for (let i = 0; i < centres.length; i++) {
+              const base = centres[i];
+              let value = 0;
+              for (let j = 0; j < idx.length; j++)
+                value += field[base + idx[j]];
+              if (value > best) {
+                best = value;
+                where = base;
+              }
+            }
+            if (best > 0.75) {
+              m.x = ((where % ww) - 55) / unit;
+              m.y = (Math.floor(where / ww) - 55) / unit;
+              m.value = best;
+              guesses.push(m);
+            }
+          }
+        }
+      }
+      guesses.sort((a, b) => b.value - a.value);
+      // Refine likely grids against the original contours, with stronger
+      // measurements on the fixed-height water, fields and buildings.
+      // The tan or blue border helps separate competing orientations of a hex grid.
+      const shore = [];
+      for (let a = -1; a <= 1.01; a += 0.1)
+        for (let sign of [-1, 1]) {
+          shore.push([(a * sx) / 2, sign * (sy / 2 + 0.73)]);
+          shore.push([sign * (sx / 2 + 0.73), (a * sy) / 2]);
+        }
+      function outline(m) {
+        let score = 0;
+        for (const g of shore) {
+          const x = g[0] * m.cos - g[1] * m.sin,
+            y = g[0] * m.sin + g[1] * m.cos;
+          const z = 1 / (1 - m.f * y),
+            d = m.p * z;
+          const u = m.x + d * (x + m.skew * y),
+            v = m.y + m.t * d * (y - (tilt ? 0.445 * z : 0));
+          if (u < 0 || u >= w || v < 0 || v >= h) continue;
+          const i = ~~u + w * ~~v,
+            r = pix[i],
+            b = pix[i + 2 * n],
+            green = pix[i + n];
+          const c = side ? b : r,
+            s = (side ? b - r : r - b) / (c + 1),
+            t = (green - b) / (c + 1);
+          const ok =
+            c > 85 &&
+            s > 0.06 &&
+            s < (side ? 0.9 : 0.48) &&
+            (side ? t >= -0.22 && t < 0.14 : abs(t - s * 0.55) < 0.126);
+          score += ok ? 1 : 0;
+        }
+        return score / shore.length;
+      }
+      function prior(m) {
+        const angle = Math.acos(Math.abs(Math.cos(m.a)));
+        return side
+          ? 0.62 * Math.abs(Math.cos(m.a * 2))
+          : 1.5 * Math.cos(angle * 2);
+      }
+      for (const m of guesses)
+        m.value *= 0.85 + outline(m) * 0.45 + prior(m) * 0.103;
+      guesses.sort((a, b) => b.value - a.value);
+      const models = [];
+      for (const m of guesses) {
+        if (m.value < guesses[0].value * 0.425) break;
+        if (
+          models.some(
+            (b) =>
+              abs(b.x - m.x) < m.p * 0.37 &&
+              abs(b.y - m.y) < m.p * 0.5 &&
+              abs(b.a - m.a) < 0.18 &&
+              abs(b.p - m.p) < m.p * 0.14 &&
+              abs(b.t - m.t) < 0.115,
+          )
+        )
+          continue;
+        m.step = tilt ? clamp(0.36 * Math.sqrt(1 - m.t * m.t), 0.115, 0.32) : 0;
+        models.push(m);
+        if (models.length === 34) break;
+      }
+      const samples = new Int32Array(7);
+      function evaluate(m, sharp) {
+        if (
+          m.t < 0.4 ||
+          m.t > 1.09 ||
+          m.f < -0.025 ||
+          m.f > 0.155 ||
+          abs(m.skew) > 0.32 ||
+          m.p < minP * 0.78 ||
+          m.p > maxP * 1.12
+        )
+          return -1;
+        const cos = (m.cos = Math.cos(m.a)),
+          sin = (m.sin = Math.sin(m.a));
+        const gap = m.step;
+        let total = 0,
+          strong = 0;
+        for (let j = 0; j < grid.length; j++) {
+          const g = grid[j],
+            X = g[0] * cos - g[1] * sin,
+            Y = g[0] * sin + g[1] * cos;
+          const z = 1 / (1 - m.f * Y),
+            p = m.p * z,
+            t = m.t * z,
+            rx = p * 0.444,
+            ry = rx * t;
+          const u = m.x + p * (X + m.skew * Y),
+            v = m.y + p * m.t * Y;
+          if (u < 0 || u > w || v < 0 || v > h + 3) {
+            total -= 0.38;
+            continue;
+          }
+          const step = p * clamp(gap - 0.2 * m.f * Y, 0.095, 0.35);
+          const slide = p * clamp((m.skew + X * m.f) * 0.21, -0.076, 0.076);
+          let best = 0;
+          for (let l = 0; l <= (tilt ? 3 : 0); l++) {
+            const x = u + slide * l,
+              y = v - (tilt ? ry : 0) - l * step;
+            if (
+              x < rx * 0.74 ||
+              x > w - rx * 0.74 ||
+              y < ry * 0.74 ||
+              y > h - ry * 0.74
+            )
+              continue;
+            samples.fill(0);
+            let count = 0,
+              k = -1,
+              edge = 0,
+              front = 0;
+            for (let j = 0; j < 16; j += sharp ? 1 : 2) {
+              const a = offsets[j][0] * rx,
+                b = offsets[j][1] * ry + a * m.skew * m.t * 0.75;
+              const inner =
+                ~~(x + 0.5 + a * (sharp ? 0.84 : 0.74)) +
+                w * ~~(y + 0.5 + b * (sharp ? 0.84 : 0.74));
+              const outer =
+                ~~(x + 0.5 + a * (sharp ? 1.09 : 1.16)) +
+                w * ~~(y + 0.5 + b * (sharp ? 1.09 : 1.16));
+              if (inner < 0 || outer < 0 || outer >= n || inner >= n) continue;
+              const tone = color[inner];
+              if (tone >= 0 && ++samples[tone] > count) {
+                k = tone;
+                count = samples[tone];
+              }
+              const r = pix[inner] - pix[outer],
+                g = pix[n + inner] - pix[n + outer],
+                d = pix[2 * n + inner] - pix[2 * n + outer];
+              edge += Math.min(1, (abs(r) + abs(g) + abs(d)) / 160);
+              if (j > 0 && j < 8) front += clamp((r + g + d) / 155, -0.3, 1);
+            }
+            if (
+              tilt &&
+              ((l === 0) !== (k === 0) ||
+                (l === 3 && k !== 1 && k !== 2) ||
+                (l > 1 && (k === 5 || k === 3)) ||
+                (k === 4 && l !== 2))
+            )
+              continue;
+            const N = sharp ? 16 : 8;
+            const quality =
+              (count * (k ? 0.65 : 0.78) +
+                edge * 0.72 +
+                (k ? front * 0.31 : 0)) /
+                N -
+              0.43;
+            best = Math.max(best, quality);
+          }
+          total += best * best;
+          if (best > 0.68) strong++;
+        }
+        m.strong = strong;
+        return (
+          total +
+          2.8 * outline(m) +
+          prior(m) * 0.75 -
+          abs(m.skew) * 0.65 -
+          abs(m.f) * 1.8 -
+          abs(
+            m.step -
+              (tilt
+                ? clamp(
+                    0.36 * Math.sqrt(Math.max(0, 1 - m.t * m.t)),
+                    0.115,
+                    0.32,
+                  )
+                : 0),
+          ) *
+            5
+        );
+      }
+      function refine(m, sharp) {
+        let best = (m.final = evaluate(m, sharp));
+        const params = ["x", "y", "a", "p", "t", "f", "skew", "step"];
+        const deltas = [
+          m.p * 0.12,
+          m.p * 0.1,
+          0.058,
+          m.p * 0.055,
+          0.045,
+          0.02,
+          0.055,
+          0.024,
+        ];
+        for (const size of sharp ? [0.7, 0.45, 0.28, 0.16] : [1, 0.74, 0.5]) {
+          for (let j = 0; j < (tilt ? 8 : 7); j++) {
+            const key = params[j],
+              v = m[key],
+              delta = deltas[j] * size;
+            let choice = v;
+            for (const diff of [-delta, delta]) {
+              m[key] = v + diff;
+              const value = evaluate(m, sharp);
+              if (value > best) {
+                best = value;
+                choice = m[key];
+              }
+            }
+            m[key] = choice;
+          }
+        }
+        m.final = evaluate(m, sharp);
+      }
+      for (const m of models) {
+        let base = { ...m },
+          hi = evaluate(m, false);
+        for (const s of [-0.21, -0.12, 0.12, 0.21]) {
+          for (const da of [0.24, 0.76]) {
+            const b = { ...base, skew: s, a: base.a + da * s };
+            const q = evaluate(b, false);
+            if (q > hi) {
+              hi = q;
+              Object.assign(m, b);
+            }
+          }
+        }
+        refine(m, false);
+      }
+      models.sort((a, b) => b.final - a.final);
+      models.length = Math.min(16, models.length);
+      for (const m of models) refine(m, true);
+      models.sort((a, b) => b.final - a.final);
+      // Check 60-degree aliases and grid offsets before selecting an alignment.
+      const near = [];
+      for (const m of models.slice(0, 10)) {
+        for (const angle of [0, Math.PI / 3, -Math.PI / 3])
+          for (let i = 0; i < 13; i++) {
+            const pt =
+              i === 0
+                ? m
+                : transform(m, [
+                    i <= 6
+                      ? Math.sin((Math.PI * i) / 3)
+                      : 1.732 * Math.cos((Math.PI * i) / 3),
+                    i <= 6
+                      ? Math.cos((Math.PI * i) / 3)
+                      : 1.732 * Math.sin((Math.PI * i) / 3),
+                  ]);
+            const b = { ...m, x: pt.x, y: pt.y, a: m.a + angle };
+            b.final = evaluate(b, true) + 2.5 * outline(b);
+            near.push(b);
+          }
+      }
+      near.sort((a, b) => b.final - a.final);
+      near.length = Math.min(near.length, 16);
+      for (const m of near) refine(m, true);
+      near.sort((a, b) => b.final - a.final);
+      // Reject visually plausible grids that do not match the stack sides.
+      const tests = [];
+      for (const m of near) {
+        if (
+          tests.some(
+            (b) =>
+              abs(b.x - m.x) < m.p * 0.13 &&
+              abs(b.y - m.y) < m.p * 0.115 &&
+              abs(b.a - m.a) < 0.1 &&
+              abs(b.t - m.t) < 0.065,
+          )
+        )
+          continue;
+        const positions = corners
+          .map((g) => transform(m, g))
+          .map(({ x, y }) => ({ x: x / scale, y: y / scale }));
+        const cells = tilt
+          ? depthLandscape(source, positions, side, m.step)
+          : readLandscape(source, positions, side);
+        m.confirmed =
+          sum(cells.map((q) => (tilt ? q.score : q.unsure ? 0.95 : 1.98))) /
+          cells.length;
+        m.final += 12 * (m.confirmed - 1.6) + outline(m) * 2.5;
+        tests.push(m);
+        if (tests.length === 5) break;
+      }
+      near.length = 0;
+      near.push(...tests);
+      near.sort((a, b) => b.final - a.final);
+      const m = near[0],
+        found = m
+          ? corners
+              .map((g) => transform(m, g))
+              .map(({ x, y }) => ({ x: x / scale, y: y / scale }))
+          : [];
+      if (!retry && m && m.final < 15.2) {
+        const other = autoBoard(source, side, tilt, true);
+        if (other.m && other.m.final > m.final) return other;
+      }
+      return { found, m };
+    }
+    // Estimate a pose from the printed cardboard independently of top-disc recognition.
+    // Returns null for absent/invalid hypotheses, else an array with extra score.
+    // Larger scores favor coherent borders. Values are not calibrated probabilities.
+    function printedFrame(source, angled) {
+      const { width: w, height: h, data } = source;
+      if (!data || w < 32 || h < 32 || data.length < 4 * w * h) return null;
+      const mag = Math.min(1, 360 / Math.max(w, h)),
+        W = Math.round(w * mag),
+        H = Math.round(h * mag),
+        D = Math.max(W, H);
+      const n = W * H,
+        r = new Float32Array(n),
+        g = new Float32Array(n),
+        b = new Float32Array(n),
+        mask = new Float32Array(n);
+      const clamp = (x) => Math.max(0, Math.min(1, x));
+      const at = (x, y) => Math.round(x) + W * Math.round(y);
+      function diff(a, c) {
+        return Math.max(
+          Math.abs(r[a] - r[c]),
+          Math.abs(g[a] - g[c]),
+          Math.abs(b[a] - b[c]),
+        );
+      }
+      const M = mag < 0.7 ? 2 : 1;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const k = y * W + x;
+          let R = 0,
+            G = 0,
+            B = 0;
+          for (let i = 0; i < M; i++)
+            for (let j = 0; j < M; j++) {
+              const ix = Math.floor(((x + (i + 0.5) / M) * w) / W),
+                iy = Math.floor(((y + (j + 0.5) / M) * h) / H),
+                p = 4 * (iy * w + ix);
+              R += data[p];
+              G += data[p + 1];
+              B += data[p + 2];
+            }
+          R = r[k] = R / (M * M);
+          G = g[k] = G / (M * M);
+          B = b[k] = B / (M * M);
+          const L = R,
+            s = (R - B) / (L + 1),
+            t = (G - B) / (L + 1);
+          mask[k] =
+            clamp((L - 65) / 65) *
+            clamp((s - 0.05) * 12) *
+            clamp((0.69 - s) * 7) *
+            clamp((0.19 - Math.abs(t - s * 0.55)) * 10);
+        }
+      // Side A has two small muted blue ponds, one near each lateral edge.
+      // Connected components at two saturation thresholds also handle warm lighting.
+      const pool = new Float32Array(n);
+      const seen = new Uint8Array(n),
+        blobs = [];
+      for (let k = 0; k < n; k++) {
+        let red = r[k],
+          green = g[k],
+          blue = b[k];
+        pool[k] =
+          clamp((16 + Math.max(green, blue) - red) / 33) *
+          clamp((105 - Math.abs(red - blue)) / 48) *
+          clamp((green - 38) / 55) *
+          clamp((55 - Math.abs(green - blue)) / 35);
+      }
+      for (let threshold of [0.44, 0.89]) {
+        seen.fill(0);
+        for (let k = 0; k < n; k++) {
+          if (pool[k] < threshold || seen[k]) continue;
+          let m = 0,
+            x = 0,
+            y = 0,
+            queue = [k];
+          seen[k] = 1;
+          for (let i = 0; i < queue.length; i++) {
+            let a = queue[i];
+            m++;
+            x += a % W;
+            y += Math.floor(a / W);
+            for (let j of [a - 1, a + 1, a - W, a + W])
+              if (
+                !seen[j] &&
+                pool[j] >= threshold &&
+                Math.abs((a % W) - (j % W)) < 2
+              ) {
+                queue.push(j);
+                seen[j] = 1;
+              }
+          }
+          if (m >= 5 && m < D * D * 0.022) blobs.push([x / m, y / m, m]);
+        }
+      }
+      blobs.sort((a, b) => b[2] - a[2]);
+      blobs.length = Math.min(110, blobs.length);
+      // Construct a small normalized model of the printed perimeter.
+      const marks = [];
+      const mark = (x, y, nx, ny, q = 1) => marks.push({ x, y, nx, ny, q });
+      for (let i = 0; i < 32; i++) mark((i + 0.5) / 32, 0, 0, 1);
+      for (let s of [0, 1]) {
+        let d = 1 - 2 * s;
+        for (let i = 0; i < 14; i++) mark(s, 0.04 + i * 0.035, d, 0);
+        for (let i = 0; i < 16; i++) {
+          let t = ((i + 1) * Math.PI) / 32,
+            X = 0.45 * (1 - Math.pow(Math.cos(t), 0.76)),
+            Y = 0.49 * Math.pow(Math.sin(t), 0.82);
+          mark(s + d * X, 0.51 + Y, d * Math.cos(t), -Math.sin(t));
+        }
+      }
+      // The model projects a planar board with camera pitch and in-plane rotation.
+      function evaluate(state, full = false, fast = false) {
+        const [cx, cy, L, tilt, theta, k = 1, px = 0, py = 0] = state;
+        if (
+          tilt < 0.22 ||
+          tilt > 1 ||
+          k < 0.42 ||
+          k > 3 ||
+          L < D * 0.2 ||
+          L > D * 2 ||
+          Math.abs(theta) > 1.65
+        )
+          return -1;
+        const f = Math.sqrt(1 - tilt * tilt) / (tilt * k * D),
+          o = W / 2 + px * D,
+          p = H / 2 + py * D,
+          den = 1 / (1 + f * (cy - p));
+        if (den <= 0.44) return -1;
+        const length = L * den,
+          du = length * Math.cos(theta),
+          dv = length * Math.sin(theta),
+          ratio = 0.81;
+        const X = (cx - o) * den - 0.5 * du + 0.5 * ratio * dv,
+          Y = ((cy - p) * den) / tilt - 0.5 * dv - 0.5 * ratio * du;
+        function pos(x, y) {
+          const u = X + x * du - y * dv * ratio,
+            v = Y + x * dv + y * du * ratio,
+            z = 1 / (1 - f * tilt * v);
+          return { x: o + u * z, y: p + tilt * v * z };
+        }
+        // Move cell centers down by the projected disc radius to mark bottom rims.
+        if (full) {
+          let u = 0.274,
+            v = 0.159;
+          return [
+            [u, v],
+            [1 - u, v],
+            [1 - u, v + 4 / 6.25],
+            [u, v + 4 / 6.25],
+          ].map(([x, y]) => {
+            let C = pos(x, y),
+              A = pos(x + 0.02, y),
+              B = pos(x, y + 0.02);
+            return {
+              x: C.x / mag,
+              y:
+                (C.y +
+                  (angled
+                    ? Math.hypot((A.y - C.y) / 7.75, (B.y - C.y) / 6.3) * 22.5
+                    : 0)) /
+                mag,
+            };
+          });
+        }
+        const C = pos(0.5, 0.5);
+        if (C.x < 0 || C.x >= W || C.y < 0 || C.y >= H) return -1;
+        let sum = 0,
+          inside = 0;
+        let gap = fast === true ? 5 : 1;
+        for (let i = 0; i < marks.length; i += gap) {
+          const m = marks[i];
+          const { x, y, nx, ny } = m;
+          const u = X + x * du - y * dv * ratio,
+            v = Y + x * dv + y * du * ratio,
+            z = 1 / (1 - f * tilt * v);
+          const x0 = o + u * z,
+            y0 = p + tilt * v * z;
+          const dx = du * nx - dv * ny * ratio,
+            dy = dv * nx + du * ny * ratio;
+          const ex = (dx + u * z * f * tilt * dy) * z,
+            ey = tilt * dy * z * z;
+          const dist = fast === true ? 0.065 : fast || 0.016;
+          const xin = x0 + ex * dist,
+            yin = y0 + ey * dist;
+          if (xin < 0 || xin > W - 1 || yin < 0 || yin > H - 1) {
+            sum += 0.32;
+            continue;
+          }
+          inside++;
+          const k = at(xin, yin);
+          let M = mask[k];
+          let q = 0.46 * M;
+          const xout = x0 - ex * dist,
+            yout = y0 - ey * dist;
+          if (xout >= 0 && xout < W - 1 && yout >= 0 && yout < H - 1) {
+            const j = at(xout, yout);
+            q +=
+              0.54 * M * (0.25 * (1 - mask[j]) + 0.75 * clamp(diff(k, j) / 55));
+          }
+          sum += q;
+        }
+        if (inside * gap < 20) return -1;
+        let center = 0,
+          detail = 0,
+          open = 0;
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) {
+            let c = pos(0.5 + i * 0.17, 0.47 + j * 0.19);
+            if (c.x >= 0 && c.x < W && c.y >= 0 && c.y < H) {
+              let u = at(c.x, c.y);
+              center += 1 - mask[u];
+              if (Math.max(r[u], g[u], b[u]) - Math.min(r[u], g[u], b[u]) > 85)
+                detail++;
+              if (Math.min(r[u], g[u], b[u]) > 155) open++;
+            }
+          }
+        let ponds = 0,
+          background = 0;
+        if (!fast || typeof fast === "number") {
+          for (let i = 0; i < 20; i++) {
+            let A = i % 2,
+              B = Math.floor(i / 2);
+            let T = 0.12 + B * 0.07,
+              c = pos(A ? 0.866 : 0.134, T);
+            if (c.x < 0 || c.x >= W || c.y < 0 || c.y >= H) continue;
+            let u = at(c.x, c.y);
+            background += mask[u];
+          }
+        }
+        for (let [x, y] of [
+          [0.123, 0.43],
+          [0.954, 0.488],
+        ]) {
+          for (let i = -1; i <= 1; i++)
+            for (let j = -1; j <= 1; j++) {
+              const c = pos(x + i * 0.025, y + j * 0.028);
+              if (c.x < 0 || c.x >= W || c.y < 0 || c.y >= H) continue;
+              const u = at(c.x, c.y);
+              ponds += pool[u];
+            }
+        }
+        return (
+          (sum * gap) / marks.length +
+          (0.11 * center) / 9 +
+          (0.09 * (detail + open * 0.45)) / 9 +
+          (0.18 * background) / 20 +
+          (0.34 * ponds) / 18 +
+          0.115 * clamp((L / D - 0.2) * 3) -
+          (0.04 * Math.hypot(C.x - W / 2, C.y - H / 2)) / D
+        );
+      }
+      const list = [];
+      // Recover a pose from each plausible pond pair under several viewing angles.
+      for (let [x0, y0, M0] of blobs)
+        for (let [x1, y1, M1] of blobs) {
+          const area = (x1 - x0) ** 2 + (y1 - y0) ** 2;
+          if (
+            x1 - x0 < D * 0.12 ||
+            area < D * D * 0.032 ||
+            M0 < area * 0.0016 ||
+            M1 < area * 0.0012 ||
+            M0 > area * 0.024 ||
+            M1 > area * 0.025
+          )
+            continue;
+          for (let tilt of [0.43, 0.52, 0.62, 0.72, 0.82, 0.92])
+            for (let f0 of [0.77, 1.08]) {
+              const f = Math.sqrt(1 - tilt * tilt) / (tilt * f0 * D),
+                o = W / 2,
+                p = H / 2;
+              const x = (x0 - o) / (1 + f * (y0 - p)),
+                y = (y0 - p) / tilt / (1 + f * (y0 - p)),
+                dx = (x1 - o) / (1 + f * (y1 - p)) - x,
+                dy = (y1 - p) / tilt / (1 + f * (y1 - p)) - y;
+              const U = 0.833,
+                V = 0.058 * 0.81,
+                D2 = U * U + V * V,
+                du = (dx * U + dy * V) / D2,
+                dv = (dy * U - dx * V) / D2;
+              const X = x + du * 0.377 - dv * 0.07 * 0.81,
+                Y = y + dv * 0.377 + du * 0.07 * 0.81,
+                z = 1 / (1 - f * tilt * Y);
+              const state = [
+                o + X * z,
+                p + Y * tilt * z,
+                Math.hypot(du, dv) * z,
+                tilt,
+                Math.atan2(dv, du),
+                f0,
+                0,
+                0,
+              ];
+              const score = evaluate(state, false, true);
+              if (score > 0.66) list.push({ state, score });
+            }
+        }
+      // Refine from broad strips to narrow samples on each side of the border.
+      list.sort((a, b) => b.score - a.score);
+      let best = -1,
+        result;
+      for (let record of list.slice(0, 55)) {
+        let { state, score } = record;
+        const size = state[2];
+        score = evaluate(state);
+        for (let r of [0.06, 0.03, 0.015, 0.008, 0.004, 0.002]) {
+          let targetDist = Math.max(0.011, r * 1.25);
+          score = evaluate(state, false, targetDist);
+          for (let it = 0; it < 2; it++)
+            for (let i of [4, 5, 0, 2, 1, 3, 6, 7]) {
+              let step =
+                r *
+                (i < 3
+                  ? size
+                  : i === 3
+                    ? 1.2
+                    : i === 4
+                      ? 1.5
+                      : i === 5
+                        ? 4
+                        : 1);
+              let k = state[i],
+                target = k;
+              for (let d of [1, -1]) {
+                state[i] = k + d * step;
+                const test = evaluate(state, false, targetDist);
+                if (test > score) {
+                  score = test;
+                  target = state[i];
+                }
+              }
+              state[i] = target;
+            }
+        }
+        if (score > best) {
+          best = score;
+          result = evaluate(state, true);
+          result.score = score;
+          result.state = state;
+        }
+      }
+      if (
+        !result ||
+        !result.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+      )
+        return null;
+      for (let p of result) {
+        p.x = Math.max(0, Math.min(w - 1, p.x));
+        p.y = Math.max(0, Math.min(h - 1, p.y));
+      }
+
+      return result;
+    }
+
+    // On an almost empty river board, the two printed ponds are stronger
+    // landmarks than the few remaining discs. Require both the silhouette
+    // and agreement with the projected spaces before accepting this fallback.
+    function locateBoard(source, side, tilt) {
+      const { found, m } = autoBoard(source, side, tilt);
+      if (m && m.final >= 11.5 && m.confirmed >= 1.68 && m.strong >= 3) {
+        return {
+          found,
+          low: m.final < 15 || (tilt && m.t > 0.96) || m.strong < 5,
+        };
+      }
+      if (!side) {
+        const frame = printedFrame(source, tilt);
+        if (frame && frame.score > 1.12) {
+          const cells = tilt
+            ? depthLandscape(source, frame, side)
+            : readLandscape(source, frame, side);
+          if (
+            cells.filter((c) => c.unsure).length <= 13 &&
+            cells.filter((c) => !c.kind).length >= 4
+          )
+            return { found: frame.slice(), low: true };
+        }
+      }
+      return null;
+    }
+
+    function stopDetection() {
+      if (!scan?.pending) return;
+      const p = scan.pending;
+      scan.pending = null;
+      p.worker?.terminate();
+      if (p.url) URL.revokeObjectURL(p.url);
+      clearTimeout(p.timer);
+    }
+    function validGrid(points, source) {
+      if (points.length !== 4) return false;
+      return points.every((a, j) => {
+        const b = points[(j + 1) % 4],
+          c = points[(j + 2) % 4];
+        return (
+          a.x >= 0 &&
+          a.y >= 0 &&
+          a.x <= source.width &&
+          a.y <= source.height &&
+          (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) >
+            source.width * source.height * 0.009
+        );
+      });
+    }
+    function detectCorners() {
+      resetCorners();
+      const { source, tilt } = scan,
+        side = mode;
+      const task = (scan.pending = {});
+      scan.canvas.style.pointerEvents = "none";
+      $("scanInfo").innerHTML =
+        '<span class="finding" role="status">' +
+        tx(
+          "Recherche des quatre coins…|Finding the four corners…|Buscando las cuatro esquinas…|Vier Ecken werden gesucht…|Ricerca dei quattro angoli…|A procurar os quatro cantos…|De vier hoeken zoeken…|Szukanie czterech rogów…",
+        ) +
+        "</span>";
+      $("scanOptions").innerHTML = btn(manualPins(), "resetCorners()", "mini");
+      function done(result) {
+        if (scan?.pending !== task || !scanModal.open) return;
+        stopDetection();
+        scan.canvas.style.pointerEvents = "";
+        const points = (result?.found || []).map((p) => ({
+          x: Math.min(source.width, Math.max(0, p.x)),
+          y: Math.min(source.height, Math.max(0, p.y)),
+        }));
+        if (validGrid(points, source)) {
+          scan.corners = points;
+          scan.auto = true;
+          scan.low = result.low;
+          buildScan(false);
+          paintScan();
+        } else {
+          scan.failed = true;
+          paintScan();
+        }
+      }
+      function inline() {
+        if (scan?.pending !== task) return;
+        task.worker?.terminate();
+        clearTimeout(task.timer);
+        task.timer = setTimeout(() => {
+          if (scan?.pending !== task) return;
+          try {
+            done(locateBoard(source, side, tilt));
+          } catch {
+            done(null);
+          }
+        }, 30);
+      }
+      // Keep the photo on the device. Run the search off the UI thread when available.
+      try {
+        const code =
+          "const sum=a=>a.reduce((x,y)=>x+y,0);" +
+          [
+            landscapeGrid,
+            projector,
+            terrainColor,
+            surface,
+            readLandscape,
+            depthLandscape,
+            autoBoard,
+            printedFrame,
+            locateBoard,
+          ]
+            .map((fn) => fn.toString())
+            .join("\n") +
+          "\nonmessage=e=>postMessage(locateBoard(e.data.source,e.data.side,e.data.tilt))";
+        task.url = URL.createObjectURL(
+          new Blob([code], { type: "text/javascript" }),
+        );
+        task.worker = new Worker(task.url);
+        task.worker.onmessage = (e) => done(e.data);
+        task.worker.onerror = (e) => {
+          e.preventDefault();
+          inline();
+        };
+        task.timer = setTimeout(() => done(null), 14000);
+        task.worker.postMessage({ source, side, tilt });
+      } catch {
+        inline();
+      }
+    }
+    function manualPins() {
       return tx(
-        "Incline le téléphone de 30 à 40° par rapport à la verticale. Garde la grille droite, les flancs des piles et les quatre cases d’angle visibles. Traitement local.|Tilt the phone 30–40° from overhead. Keep the grid upright and all corners and stack sides visible. Processed locally.|Inclina el móvil 30–40° desde la vertical. Mantén recta la cuadrícula y muestra los lados de las pilas y las cuatro esquinas. Proceso local.|Handy 30–40° aus der Senkrechten neigen. Raster gerade halten, Stapelseiten und vier Ecken zeigen. Lokale Verarbeitung.|Inclina il telefono di 30–40° dalla verticale. Tieni dritta la griglia e mostra lati delle pile e angoli. Analisi locale.|Incline o telefone 30–40° da vertical. Mostre os lados das pilhas e os quatro cantos. Análise local.|Kantel 30–40° vanuit de verticale stand. Houd het bord recht en alle hoeken en stapels zichtbaar. Lokale verwerking.|Odchyl telefon o 30–40° od pionu. Pokaż boki stosów i cztery rogi. Analiza lokalna.",
+        "Placer les coins moi-même|Set corners manually|Marcar esquinas a mano|Ecken selbst setzen|Segna angoli a mano|Marcar cantos à mão|Hoeken zelf plaatsen|Ustaw rogi ręcznie",
+      );
+    }
+    function adjustPins() {
+      const points = scan.mapped.map((p) => ({ ...p }));
+      if (
+        scan.changed &&
+        !confirm(
+          tx(
+            "Recalculer le plateau et effacer tes corrections ?|Recalculate the board and clear your corrections?|¿Recalcular el tablero y borrar tus cambios?|Brett neu berechnen und Korrekturen löschen?|Ricalcolare il tabellone e cancellare le correzioni?|Recalcular o tabuleiro e apagar as correções?|Bord opnieuw berekenen en wijzigingen wissen?|Przeliczyć planszę i usunąć poprawki?",
+          ),
+        )
+      )
+        return;
+      resetCorners();
+      scan.corners = points;
+      scan.adjust = true;
+      paintScan();
+    }
+    function dragPin(e, begin = false) {
+      if (!scan?.adjust) return;
+      const { canvas, corners } = scan,
+        box = canvas.getBoundingClientRect();
+      const x = Math.min(
+        canvas.width,
+        Math.max(0, ((e.clientX - box.left) * canvas.width) / box.width),
+      );
+      const y = Math.min(
+        canvas.height,
+        Math.max(0, ((e.clientY - box.top) * canvas.height) / box.height),
+      );
+      if (begin) {
+        const d = corners.map((p) => Math.hypot(p.x - x, p.y - y));
+        scan.moving =
+          Math.min(...d) < (40 * canvas.width) / box.width
+            ? d.indexOf(Math.min(...d))
+            : -1;
+      }
+      if (scan.moving >= 0) {
+        corners[scan.moving] = { x, y };
+        paintScan();
+      }
+    }
+    function acceptPins() {
+      if (!validGrid(scan.corners, scan.source)) return;
+      scan.adjust = false;
+      scan.moving = -1;
+      buildScan(false);
+      paintScan();
+    }
+
+    function tiltedPrompt() {
+      if (!scan.tilt)
+        return tx(
+          "Cadre un seul plateau vu de dessus avec les quatre coins visibles. Les hauteurs seront à saisir. Traitement local.|Fill the frame with one board from above. Keep all four corners visible. Enter heights manually. Processed locally.|Fotografía un solo tablero desde arriba con las cuatro esquinas visibles. Indica las alturas a mano. Proceso local.|Ein Brett von oben mit allen vier Ecken aufnehmen. Höhen von Hand eingeben. Lokale Verarbeitung.|Inquadra una plancia dall’alto con i quattro angoli visibili. Inserisci le altezze a mano. Analisi locale.|Enquadra um tabuleiro de cima com os quatro cantos visíveis. Indica as alturas à mão. Análise local.|Fotografeer één bord van boven met alle hoeken in beeld. Vul zelf de hoogtes in. Lokale verwerking.|Sfotografuj jedną planszę z góry z widocznymi rogami. Wpisz wysokości ręcznie. Analiza lokalna.",
+        );
+      return tx(
+        "Incline le téléphone de 30 à 40° par rapport à la verticale. Cadre un seul plateau avec les quatre coins et les flancs des piles visibles. Traitement local.|Tilt the phone 30–40° from overhead. Keep the grid upright and all corners and stack sides visible. Processed locally.|Inclina el móvil 30–40° desde la vertical. Mantén recta la cuadrícula y muestra los lados de las pilas y las cuatro esquinas. Proceso local.|Handy 30–40° aus der Senkrechten neigen. Raster gerade halten, Stapelseiten und vier Ecken zeigen. Lokale Verarbeitung.|Inclina il telefono di 30–40° dalla verticale. Tieni dritta la griglia e mostra lati delle pile e angoli. Analisi locale.|Incline o telefone 30–40° da vertical. Mostre os lados das pilhas e os quatro cantos. Análise local.|Kantel 30–40° vanuit de verticale stand. Houd het bord recht en alle hoeken en stapels zichtbaar. Lokale verwerking.|Odchyl telefon o 30–40° od pionu. Pokaż boki stosów i cztery rogi. Analiza lokalna.",
       );
     }
     function aimHelp() {
@@ -2583,7 +3829,11 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
     }
     function switchView(tilt) {
       scan.tilt = tilt;
-      resetCorners();
+      if (scan.canvas) detectCorners();
+      else {
+        $("chooseAngle").innerHTML = aimControls();
+        $("viewHint").textContent = tiltedPrompt();
+      }
     }
     function aimControls() {
       const choices = [
@@ -2636,7 +3886,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         ctx.fillStyle = "#212337";
         ctx.fillRect(0, 0, 224, 224);
         ctx.drawImage(
-          canvas,
+          scan.original,
           (x - 17) * size,
           (y - 17) * size,
           34 * size,
@@ -2661,14 +3911,25 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       canvas.onpointerdown = (e) => {
         if (e.isPrimary) {
           canvas.setPointerCapture(e.pointerId);
+          dragPin(e, true);
           zoom(e);
         }
       };
-      canvas.onpointermove = zoom;
+      canvas.onpointermove = (e) => {
+        if (!e.isPrimary || !canvas.hasPointerCapture(e.pointerId)) return;
+        dragPin(e);
+        zoom(e);
+      };
       canvas.onpointercancel = () => (magnifier.hidden = true);
       canvas.onpointerup = (e) => {
         if (!e.isPrimary) return;
         magnifier.hidden = true;
+        if (scan.adjust) {
+          dragPin(e);
+          scan.moving = -1;
+          paintScan();
+          return;
+        }
         const rect = canvas.getBoundingClientRect();
         // A captured finger can slip slightly past the edge of a cropped photo.
         const tolerance = scan.cells.length ? 0 : 10;
@@ -2821,6 +4082,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       scan.stream = null;
     }
     scanModal.onclose = () => {
+      stopDetection();
       stopCamera();
       scan = null;
       scanModal.replaceChildren();
@@ -2856,9 +4118,11 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       $("scanBody").innerHTML =
         "<small>" +
         tr(modes[1][mode]) +
-        "</small><p>" +
+        '</small><p id="viewHint">' +
         tiltedPrompt() +
-        "</p>" +
+        '</p><div id="chooseAngle">' +
+        aimControls() +
+        "</div>" +
         (error
           ? '<p class="warn">' +
             (error === "camera"
@@ -2956,7 +4220,19 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       const options = document.createElement("div");
       options.id = "scanOptions";
       $("scanBody").append(info, canvas, options);
-      resetCorners();
+      detectCorners();
+    }
+    function newPhoto() {
+      stopDetection();
+      $("lens")?.remove();
+      scan.canvas = null;
+      scan.source = null;
+      scan.original = null;
+      scan.ctx = null;
+      scan.cells = [];
+      scan.corners = [];
+      scanModal.scrollTop = 0;
+      scanStart();
     }
     function rotateScan() {
       const { canvas, source, ctx } = scan;
@@ -2971,6 +4247,12 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       useImage(turned, turned.width, turned.height);
     }
     function resetCorners() {
+      stopDetection();
+      scan.canvas.style.pointerEvents = "";
+      scan.auto = false;
+      scan.failed = false;
+      scan.adjust = false;
+      scan.moving = -1;
       scan.crop = null;
       scan.mapped = null;
       scan.changed = false;
@@ -3056,14 +4338,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       if (!cells.length) {
         corners.push({ x, y });
         if (corners.length === 4) {
-          const ok = corners.every((a, j) => {
-            const b = corners[(j + 1) % 4],
-              c = corners[(j + 2) % 4];
-            return (
-              (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) >
-              source.width * source.height * 0.015
-            );
-          });
+          const ok = validGrid(corners, source);
           if (!ok) {
             resetCorners();
             $("scanInfo").prepend("↻ ");
@@ -3146,7 +4421,45 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         const instructions = tx(
           "Touche le centre des quatre cases d’angle, dans cet ordre|Tap the centres of the four corner spaces in order|Toca el centro de las cuatro casillas de las esquinas en orden|Tippe der Reihe nach in die Mitte der vier Eckfelder|Tocca in ordine il centro delle quattro caselle d’angolo|Toque no centro dos quatro cantos na ordem|Tik in volgorde op het midden van de vier hoekvakken|Dotknij kolejno środków czterech narożnych pól",
         );
+        if (scan.adjust) {
+          const valid = validGrid(corners, source);
+          $("scanInfo").innerHTML =
+            tx(
+              "Déplace les repères avec le doigt.|Drag the corner markers.|Arrastra las marcas de esquina.|Verschiebe die Eckpunkte.|Trascina i marcatori.|Arrasta os marcadores.|Versleep de hoekpunten.|Przeciągnij znaczniki.",
+            ) + (scan.tilt ? aimHelp() : " " + instructions);
+          ctx.beginPath();
+          for (let j = 0; j < 4; j++) ctx.lineTo(corners[j].x, corners[j].y);
+          ctx.closePath();
+          ctx.lineWidth = 3 * scale;
+          ctx.strokeStyle = valid ? "#fff" : "#ff5932";
+          ctx.stroke();
+          ctx.lineWidth = 1.5 * scale;
+          ctx.strokeStyle = "#205178";
+          ctx.setLineDash([6 * scale, 4 * scale]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          corners.forEach((p, i) =>
+            dot(p.x, p.y, "#195883", i + 1, scan.moving === i, 10 * scale),
+          );
+          options.innerHTML =
+            btn(
+              tx(
+                "Analyser le plateau|Read board|Analizar tablero|Brett auswerten|Analizza plancia|Analisar tabuleiro|Bord lezen|Odczytaj planszę",
+              ),
+              "acceptPins()",
+            ) + btn(manualPins(), "resetCorners()", "mini");
+          options.querySelector("button").disabled = !valid;
+          return;
+        }
+
         $("scanInfo").innerHTML =
+          (scan.failed
+            ? "<b>" +
+              tx(
+                "Plateau non détecté. Place les quatre coins ou reprends la photo.|Board not found. Mark the corners or retake the photo.|No se detectó el tablero. Marca las esquinas o repite la foto.|Brett nicht erkannt. Ecken markieren oder neues Foto machen.|Plancia non trovata. Segna gli angoli o ripeti la foto.|Tabuleiro não detetado. Marca os cantos ou repete a foto.|Bord niet gevonden. Markeer de hoeken of maak een nieuwe foto.|Nie wykryto planszy. Zaznacz rogi lub powtórz zdjęcie.",
+              ) +
+              "</b>"
+            : "") +
           aimControls() +
           (scan.tilt ? aimHelp() : instructions) +
           "<br>" +
@@ -3169,6 +4482,20 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           '<div class="palette">' +
           btn("↻ 90°", "rotateScan()", "") +
           btn(reset, "resetCorners()", "") +
+          btn(
+            tx(
+              "Réessayer|Try again|Reintentar|Erneut versuchen|Riprova|Tentar novamente|Opnieuw|Ponów",
+            ),
+            "detectCorners()",
+            "",
+          ) +
+          btn(
+            tx(
+              "Autre photo|New photo|Otra foto|Neues Foto|Altra foto|Outra foto|Andere foto|Inne zdjęcie",
+            ),
+            "newPhoto()",
+            "",
+          ) +
           "</div>";
         return;
       }
@@ -3179,6 +4506,28 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
         : tx(
             "Les étages sont masqués. Indique les hauteurs des arbres et montagnes.|The layers are hidden. Enter tree and mountain heights.|Capas ocultas. Indica alturas de árboles y montañas.|Ebenen verdeckt. Baum- und Berghöhen angeben.|Livelli nascosti. Indica altezze di alberi e montagne.|Camadas ocultas. Informe as alturas das árvores e montanhas.|Lagen verborgen. Vul hoogtes van bomen en bergen in.|Warstwy są ukryte. Wpisz wysokości drzew i gór.",
           );
+      const msg = scan.auto
+        ? scan.low
+          ? tx(
+              "Cadrage à vérifier|Check framing|Revisa el encuadre|Ausschnitt prüfen|Controlla inquadratura|Verifica o enquadramento|Controleer uitsnede|Sprawdź kadr",
+            )
+          : tx(
+              "✓ Quatre coins détectés|✓ Four corners found|✓ Cuatro esquinas detectadas|✓ Vier Ecken erkannt|✓ Quattro angoli rilevati|✓ Quatro cantos detetados|✓ Vier hoeken gevonden|✓ Wykryto cztery rogi",
+            )
+        : tx(
+            "Cadrage manuel|Manual framing|Encuadre manual|Manueller Ausschnitt|Inquadratura manuale|Enquadramento manual|Handmatige uitsnede|Kadr ręczny",
+          );
+      $("scanInfo").innerHTML =
+        '<span class="detected ' +
+        (scan.auto && scan.low ? "warn" : "") +
+        '">' +
+        msg +
+        '<button type="button" onclick="adjustPins()">' +
+        tx(
+          "Ajuster les coins|Adjust corners|Ajustar esquinas|Ecken anpassen|Regola angoli|Ajustar cantos|Hoeken aanpassen|Popraw rogi",
+        ) +
+        "</button></span>" +
+        $("scanInfo").textContent;
       const names = tileNames();
       const step = scanPitch();
       cells.forEach((c, i) =>
@@ -3294,6 +4643,13 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           "",
         ) +
         btn(reset, "resetCorners()", "") +
+        btn(
+          tx(
+            "Autre photo|New photo|Otra foto|Neues Foto|Altra foto|Outra foto|Andere foto|Inne zdjęcie",
+          ),
+          "newPhoto()",
+          "",
+        ) +
         "</div>";
       stackZoom(own);
     }
@@ -3418,6 +4774,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
               )
             : hint) +
           "</p>" +
+          opening(edit) +
           (level === 2 ? photoButtons() : "") +
           '<div class="sheet" role="table" data-n="' +
           colCount +
@@ -3464,6 +4821,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
               : "Accueil",
         ) +
         board() +
+        opening(edit) +
         '<h2 class="section">' +
         title +
         "</h2>";
@@ -3503,7 +4861,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
             ? "Automate ou pli annulé"
             : "Kraken ou pli annulé",
         );
-      html += btn("← Joueur précédent", "s.player--;update()", "mini");
+
       html +=
         '<p id="check" aria-live="polite"></p><button id="next" class="action" onclick="advance()">' +
         (st === "bet"
@@ -3573,7 +4931,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
       }
       let editing = s.idx < s.rounds.length;
       let { stage, data, cards, lost } = s;
-      s.rounds[s.idx] = { stage, data, cards, lost };
+      const starter = editing ? s.rounds[s.idx].starter : s.starter;
+      s.rounds[s.idx] = { stage, data, cards, lost, starter };
       if (editing) return cancelEdit();
       if (stage === "wall" && last) {
         s.idx++;
@@ -3637,8 +4996,8 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
           );
         db.past.splice(db.past.indexOf(s), 1);
       }
-      let { idx, data, cards, stage, lost, player } = s;
-      s.draft = { idx, data, cards, stage, lost, player };
+      let { idx, data, cards, stage, lost, player, starter } = s;
+      s.draft = { idx, data, cards, stage, lost, player, starter };
       Object.assign(s, JSON.parse(JSON.stringify(s.rounds[j])), {
         idx: j,
         player: 0,
@@ -3742,7 +5101,7 @@ Sauvegarde indisponible sur ce navigateur.|Storage unavailable in this browser.|
               ".</small>"
             : "") +
           logbook(s.done) +
-          btn("Rejouer", "names=[...s.names];players()") +
+          btn("Rejouer", "names=[...s.names];starterPick=-1;players()") +
           btn("Changer de jeu", "home()", "action sub"),
       );
     }
